@@ -28,7 +28,7 @@ from flask import (
     send_from_directory,
 )
 
-from desk import PAPER_TRADE_BASE, build_desk
+from desk import PAPER_TRADE_BASE, build_desk, price_health
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -261,7 +261,19 @@ def _method_guard():
 @app.get("/healthz")
 def healthz():
     """Unauthenticated liveness probe. No desk data, no secrets."""
-    return jsonify({"ok": True, "service": "paper-trading-desk", "paper_only": True})
+    health = {"ok": True, "service": "paper-trading-desk", "paper_only": True}
+    try:
+        health.update(price_health())
+    except Exception:
+        health.update(
+            {
+                "alpaca_keys_present": False,
+                "alpaca_ok": False,
+                "alpaca_status": None,
+                "price_source": None,
+            }
+        )
+    return jsonify(health)
 
 
 @app.get("/")

@@ -2,14 +2,17 @@
 
 Read-only: the only Alpaca calls are GET requests to
 https://paper-api.alpaca.markets. This module never places, cancels,
-or closes orders, and never uses a live endpoint.
+or closes orders, and never uses a live Alpaca endpoint.
+If paper prices fail, it may read public Nasdaq quotes as a fallback.
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import logging
 import os
+import re
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -153,15 +156,69 @@ def load_open_trades(path: Path | None = None) -> list[dict]:
         return [{k: (v if v is not None else "") for k, v in row.items()} for row in csv.DictReader(fh)]
 
 
+log = logging.getLogger("paper-desk")
+
+NASDAQ_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+_health: dict[str, Any] = {
+    "t": 0.0,
+    "alpaca_ok": False,
+    "alpaca_status": None,
+    "alpaca_keys_present": False,
+    "price_source": None,
+}
+
+
+class AlpacaError(RuntimeError):
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _clean_secret(value: str | None) -> str:
+    # Strip quotes, spaces, and newlines that often sneak in when pasting keys.
+    text = (value or "").strip().strip('"').strip("'")
+    return re.sub(r"\s+", "", text)
+
+
+def alpaca_keys_present() -> bool:
+    key = _clean_secret(os.environ.get("ALPACA_API_KEY"))
+    secret = _clean_secret(os.environ.get("ALPACA_SECRET_KEY"))
+    return bool(key and secret)
+
+
 def _headers() -> dict[str, str]:
-    key = os.environ.get("ALPACA_API_KEY") or ""
-    secret = os.environ.get("ALPACA_SECRET_KEY") or ""
+    key = _clean_secret(os.environ.get("ALPACA_API_KEY"))
+    secret = _clean_secret(os.environ.get("ALPACA_SECRET_KEY"))
     if not key or not secret:
-        raise RuntimeError("Alpaca paper keys are not configured on the server.")
+        raise AlpacaError("Alpaca keys are missing on the server.", status=None)
     return {
         "APCA-API-KEY-ID": key,
         "APCA-API-SECRET-KEY": secret,
     }
+
+
+def _alpaca_message(status: int | None, missing: bool = False) -> str:
+    if missing or status is None and not alpaca_keys_present():
+        return (
+            "Alpaca keys are missing on the server. "
+            "Set ALPACA_API_KEY and ALPACA_SECRET_KEY to the paper keys."
+        )
+    if status == 401:
+        return "Alpaca keys rejected (401). Use paper keys from the Alpaca paper dashboard."
+    if status == 403:
+        return "Alpaca keys rejected (403). Use paper keys from the Alpaca paper dashboard."
+    if status:
+        return f"Alpaca paper API returned {status}."
+    return "Alpaca paper prices are unavailable."
 
 
 def paper_get(path: str, params: dict | None = None) -> Any:
@@ -171,20 +228,155 @@ def paper_get(path: str, params: dict | None = None) -> Any:
     url = PAPER_TRADE_BASE + path
     if not url.startswith(PAPER_TRADE_BASE + "/"):
         raise RuntimeError("refusing to call a non-paper Alpaca URL")
-    response = requests.get(url, headers=_headers(), params=params, timeout=20)
-    response.raise_for_status()
+    try:
+        response = requests.get(url, headers=_headers(), params=params, timeout=20)
+    except AlpacaError:
+        raise
+    except requests.RequestException as exc:
+        log.warning("Alpaca GET %s failed: %s", path, type(exc).__name__)
+        raise AlpacaError("Alpaca paper API request failed.", status=None) from exc
+    if response.status_code >= 400:
+        log.warning("Alpaca GET %s returned %s", path, response.status_code)
+        raise AlpacaError(_alpaca_message(response.status_code), status=response.status_code)
+    log.info("Alpaca GET %s returned %s", path, response.status_code)
     if response.status_code == 204 or not response.content:
         return None
     return response.json()
 
 
-def _live_snapshot() -> tuple[dict[str, dict], dict | None, str | None]:
+def _parse_money(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(str(value).replace("$", "").replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_nasdaq_last(symbols: list[str]) -> dict[str, float]:
+    """Public last sale from Nasdaq's quote API. No keys, not Alpaca."""
+    prices: dict[str, float] = {}
+    for i, raw in enumerate(symbols):
+        symbol = (raw or "").upper().strip()
+        if not symbol or symbol in prices:
+            continue
+        classes = ("etf", "stocks") if symbol == "SPY" else ("stocks", "etf")
+        found = None
+        for asset in classes:
+            url = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass={asset}"
+            try:
+                response = requests.get(url, headers=NASDAQ_HEADERS, timeout=15)
+                if response.status_code != 200:
+                    log.warning("Nasdaq info %s (%s) returned %s", symbol, asset, response.status_code)
+                    continue
+                payload = response.json()
+            except (requests.RequestException, ValueError) as exc:
+                log.warning("Nasdaq info %s failed: %s", symbol, type(exc).__name__)
+                continue
+            primary = ((payload.get("data") or {}).get("primaryData") or {})
+            price = _parse_money(primary.get("lastSalePrice") or primary.get("previousClose"))
+            if price and price > 0:
+                found = price
+                break
+        if found is None:
+            # Last daily close from the same public feed the desk uses.
+            for asset in classes:
+                url = (
+                    f"https://api.nasdaq.com/api/quote/{symbol}/historical"
+                    f"?assetclass={asset}&limit=5"
+                )
+                try:
+                    response = requests.get(url, headers=NASDAQ_HEADERS, timeout=20)
+                    if response.status_code != 200:
+                        continue
+                    payload = response.json()
+                except (requests.RequestException, ValueError):
+                    continue
+                rows = ((payload.get("data") or {}).get("tradesTable") or {}).get("rows") or []
+                if not rows:
+                    continue
+                close = _parse_money((rows[0] or {}).get("close"))
+                if close and close > 0:
+                    found = close
+                    break
+        if found is not None:
+            prices[symbol] = found
+            log.info("Nasdaq last sale for %s ok", symbol)
+        else:
+            log.warning("Nasdaq had no last sale for %s", symbol)
+        if i + 1 < len(symbols):
+            time.sleep(0.15)
+    return prices
+
+
+def _record_health(*, ok: bool, status: int | None, source: str | None) -> None:
+    _health.update(
+        {
+            "t": time.time(),
+            "alpaca_ok": ok,
+            "alpaca_status": status,
+            "alpaca_keys_present": alpaca_keys_present(),
+            "price_source": source,
+        }
+    )
+
+
+def price_health() -> dict[str, Any]:
+    """Sanitized probe for /healthz. No secrets, no desk balances."""
+    now = time.time()
+    if now - _health["t"] < _CACHE_SEC and _health["t"]:
+        return {
+            "alpaca_keys_present": alpaca_keys_present(),
+            "alpaca_ok": bool(_health["alpaca_ok"]),
+            "alpaca_status": _health["alpaca_status"],
+            "price_source": _health["price_source"],
+        }
+    status = None
+    ok = False
+    source = None
+    if not alpaca_keys_present():
+        log.warning("Alpaca paper keys are not set (ALPACA_API_KEY and/or ALPACA_SECRET_KEY).")
+        _record_health(ok=False, status=None, source=None)
+        return {
+            "alpaca_keys_present": False,
+            "alpaca_ok": False,
+            "alpaca_status": None,
+            "price_source": None,
+        }
+    try:
+        paper_get("/v2/clock")
+        ok = True
+        status = 200
+        source = "alpaca_paper"
+    except AlpacaError as exc:
+        status = exc.status
+        ok = False
+    _record_health(ok=ok, status=status, source=source)
+    return {
+        "alpaca_keys_present": True,
+        "alpaca_ok": ok,
+        "alpaca_status": status,
+        "price_source": source,
+    }
+
+
+def _live_snapshot(symbols: list[str] | None = None) -> tuple[dict[str, dict], dict | None, str | None, dict[str, float], str]:
     now = time.time()
     if _cache["positions"] is not None and now - _cache["t"] < _CACHE_SEC:
-        return _cache["positions"], _cache["clock"], _cache["error"]
+        return (
+            _cache["positions"],
+            _cache["clock"],
+            _cache["error"],
+            _cache.get("prices") or {},
+            _cache.get("source") or "cost",
+        )
     positions: dict[str, dict] = {}
     clock = None
     error = None
+    prices: dict[str, float] = {}
+    source = "cost"
+    alpaca_status = None
+    missing = not alpaca_keys_present()
     try:
         rows = paper_get("/v2/positions") or []
         if isinstance(rows, dict):
@@ -193,16 +385,56 @@ def _live_snapshot() -> tuple[dict[str, dict], dict | None, str | None]:
             symbol = (row.get("symbol") or "").upper()
             if symbol:
                 positions[symbol] = row
+                last = _to_float(row.get("current_price") or row.get("lastday_price"))
+                if last:
+                    prices[symbol] = last
+        source = "alpaca_paper"
         try:
             clock = paper_get("/v2/clock")
+        except AlpacaError as exc:
+            log.warning("Alpaca GET /v2/clock failed with %s", exc.status or "an error")
+        _record_health(ok=True, status=200, source="alpaca_paper")
+    except AlpacaError as exc:
+        alpaca_status = exc.status
+        error = _alpaca_message(exc.status, missing=missing)
+        log.warning("Alpaca positions failed: %s", error)
+        _record_health(ok=False, status=exc.status, source=None)
+    except Exception:
+        error = "Alpaca paper prices are unavailable."
+        log.warning("Alpaca positions failed with an unexpected error.")
+        _record_health(ok=False, status=None, source=None)
+
+    needed = [(s or "").upper() for s in (symbols or []) if s]
+    missing_px = [s for s in needed if s not in prices]
+    if error or missing_px:
+        try:
+            nasdaq = fetch_nasdaq_last(missing_px or needed)
         except Exception:
-            clock = None
-    except Exception as exc:
-        error = "Live prices are unavailable right now."
-        # Do not include exception details that might leak request info.
-        _ = str(exc)
-    _cache.update({"t": now, "positions": positions, "clock": clock, "error": error})
-    return positions, clock, error
+            nasdaq = {}
+            log.warning("Nasdaq public price fallback failed.")
+        for symbol, last in nasdaq.items():
+            prices[symbol] = last
+        if nasdaq:
+            if error:
+                error = error + " Showing Nasdaq public prices."
+                source = "nasdaq"
+            elif missing_px and any(s in nasdaq for s in missing_px):
+                source = "alpaca_paper+nasdaq"
+            _health["price_source"] = source
+        elif error:
+            error = error + " Nasdaq public prices were also unavailable."
+
+    _cache.update(
+        {
+            "t": now,
+            "positions": positions,
+            "clock": clock,
+            "error": error,
+            "prices": prices,
+            "source": source,
+        }
+    )
+    return positions, clock, error, prices, source
 
 
 def _realized_pnl(ledger: dict) -> float:
@@ -219,6 +451,8 @@ def build_desk() -> dict:
     ledger = load_json(STATE_DIR / "bankroll.json", {})
     closed = load_json(STATE_DIR / "closed_trades.json", [])
     trades = load_open_trades()
+    wanted = [(t.get("symbol") or "").upper() for t in trades if not is_dead(t)]
+    positions, clock, price_error, live_prices, price_source = _live_snapshot(wanted)
     starting = _money(
         rules.get("bankroll_usd")
         if rules.get("bankroll_usd") is not None
@@ -228,7 +462,6 @@ def build_desk() -> dict:
     time_limit = int(rules.get("time_limit_trading_days") or 30)
     realized = _realized_pnl(ledger)
 
-    positions, clock, price_error = _live_snapshot()
     now = datetime.now(MANILA)
     today = now.date()
 
@@ -248,6 +481,8 @@ def build_desk() -> dict:
             fill = _to_float(trade.get("fill_price"))
             pos = positions.get(symbol) or {}
             last = _to_float(pos.get("current_price") or pos.get("lastday_price"))
+            if last is None:
+                last = live_prices.get(symbol)
             alpaca_qty = _to_float(pos.get("qty"))
             if qty is None and alpaca_qty is not None:
                 qty = alpaca_qty
@@ -286,7 +521,11 @@ def build_desk() -> dict:
                     "days_left": days_left,
                     "order_status": _status(trade) or "filled",
                     "in_alpaca_positions": bool(pos),
-                    "price_source": "alpaca_paper_positions" if last is not None else "cost",
+                    "price_source": (
+                        "alpaca_paper_positions"
+                        if pos and _to_float(pos.get("current_price") or pos.get("lastday_price")) is not None
+                        else ("nasdaq" if live_prices.get(symbol) is not None else "cost")
+                    ),
                 }
             )
             continue
@@ -335,6 +574,7 @@ def build_desk() -> dict:
         "updated_at": now.strftime("%Y-%m-%d %H:%M Asia/Manila (UTC+8)"),
         "updated_at_iso": now.isoformat(timespec="minutes"),
         "price_error": price_error,
+        "price_source": price_source,
         "market": market,
         "rules": {
             "bankroll_usd": starting,
