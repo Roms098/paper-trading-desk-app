@@ -1,0 +1,11 @@
+{
+  "account": "Alpaca paper",
+  "bankroll_usd": 100.0,
+  "size_usd": 50.0,
+  "max_positions": 5,
+  "stop": "2 x ATR(14) below entry",
+  "target": "4 x ATR(14) above entry",
+  "time_limit_trading_days": 30,
+  "mode": "auto",
+  "note": "Virtual $100 bankroll inside the Alpaca paper account. Paper only. The $100k Alpaca paper balance is not used for desk P&L."
+}

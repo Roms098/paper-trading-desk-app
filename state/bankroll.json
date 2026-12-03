@@ -1,0 +1,46 @@
+{
+  "starting_usd": 100.0,
+  "currency": "USD",
+  "note": "Virtual desk-tracked bankroll. Alpaca paper account balance is ignored for sizing and for desk P&L.",
+  "initialized_at": "2026-11-26 09:03:41 Asia/Manila (UTC+8)",
+  "events": [
+    {
+      "ts": "2026-11-26 09:03:41 Asia/Manila (UTC+8)",
+      "type": "init",
+      "amount": 100.0,
+      "note": "Virtual bankroll set to $100. The Alpaca paper account was left untouched and is not used for sizing."
+    },
+    {
+      "ts": "2026-11-26 09:03:45 Asia/Manila (UTC+8)",
+      "type": "over_allocation",
+      "amount": 150.0,
+      "cash_on_hand": 100.0,
+      "shortfall": 50.0,
+      "symbols": [
+        "DIS",
+        "HD",
+        "MCD"
+      ],
+      "note": "DIS, HD, MCD total $150.00, which is $50.00 over the $100.00 bankroll. No Alpaca orders were cancelled or changed."
+    },
+    {
+      "ts": "2026-11-26 09:06:08 Asia/Manila (UTC+8)",
+      "type": "cancel",
+      "symbol": "MCD",
+      "order_id": "36540451-b774-431c-9f62-500c030cbef7",
+      "amount": 50.0,
+      "note": "Cancelled the queued MCD $50 paper buy to resolve over-allocation. Reserved is now $100 (DIS, HD). Cash $0. Over-allocation resolved. DIS and HD were left accepted for Friday's open."
+    },
+    {
+      "ts": "2026-11-26 09:06:08 Asia/Manila (UTC+8)",
+      "type": "over_allocation_resolved",
+      "amount": 100.0,
+      "shortfall": 0.0,
+      "symbols": [
+        "DIS",
+        "HD"
+      ],
+      "note": "Queued desk buys total $100, equal to the $100 bankroll. Cash $0, reserved $100."
+    }
+  ]
+}

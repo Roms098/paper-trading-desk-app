@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1118" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Paper Desk" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="stylesheet" href="app.css" />
+  <title>Romz Paper Desk</title>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div>
+        <p class="kicker">Paper · Auto · Read-only</p>
+        <h1>Trading Desk</h1>
+      </div>
+      <button type="button" id="refresh" aria-label="Refresh">Refresh</button>
+    </header>
+    <p id="updated" class="updated">Loading…</p>
+    <p id="banner" class="banner" hidden></p>
+
+    <section class="hero" id="bankroll" aria-label="Desk bankroll"></section>
+
+    <section>
+      <h2>Open trades</h2>
+      <div id="trades" class="stack"></div>
+    </section>
+
+    <section>
+      <h2>Pending</h2>
+      <div id="pending" class="stack"></div>
+    </section>
+
+    <section>
+      <h2>Closed and cancelled</h2>
+      <div id="closed" class="stack"></div>
+    </section>
+
+    <section>
+      <h2>Recent log</h2>
+      <pre id="log" class="log"></pre>
+    </section>
+
+    <p class="hint" id="install-hint">On your Pixel, open Chrome’s ⋮ menu and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+    <footer>
+      Virtual $100 paper desk. Not the $100k Alpaca paper balance. This app cannot place, cancel, or close orders.
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

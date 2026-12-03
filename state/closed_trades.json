@@ -1,0 +1,14 @@
+[
+  {
+    "symbol": "MCD",
+    "side": "buy",
+    "status": "canceled",
+    "notional": 50.0,
+    "qty": null,
+    "entry_price": null,
+    "exit_price": null,
+    "realized_pnl": 0.0,
+    "closed_at": "2026-11-26 09:06:08 Asia/Manila (UTC+8)",
+    "note": "Cancelled to resolve $100 bankroll over-allocation. No fill, no P&L."
+  }
+]

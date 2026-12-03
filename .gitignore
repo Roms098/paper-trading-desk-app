@@ -1,0 +1,12 @@
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.access_token
+.app_access_token
+*.pem
+*.key
+.DS_Store
