@@ -310,6 +310,12 @@ def build_desk() -> dict:
     total = _money(cash + reserved + positions_value)
     pnl = _money(total - starting)
     pnl_pct = (pnl / starting * 100.0) if starting else 0.0
+    max_positions = int(rules.get("max_positions") or 5)
+    bankroll_capacity = int(starting // size_usd) if size_usd else max_positions
+    effective_max = min(max_positions, bankroll_capacity) if max_positions else bankroll_capacity
+    slots_used = len(filled_rows) + len(pending_rows)
+    cash_slots = int(cash // size_usd) if size_usd and cash >= size_usd else 0
+    free_slots = max(0, min(effective_max - slots_used, cash_slots))
 
     log_path = STATE_DIR / "log_excerpt.md"
     log_excerpt = log_path.read_text() if log_path.exists() else ""
@@ -349,6 +355,10 @@ def build_desk() -> dict:
             "pnl": pnl,
             "pnl_pct": round(pnl_pct, 2),
             "realized": realized,
+            "size_usd": size_usd,
+            "slots_used": slots_used,
+            "effective_max": effective_max,
+            "free_slots": free_slots,
         },
         "open_trades": filled_rows,
         "pending_trades": pending_rows,

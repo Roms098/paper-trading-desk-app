@@ -1,27 +1,57 @@
 """Read-only paper trading desk PWA.
 
-Serves a gated installable app. Alpaca access is GET-only to
-https://paper-api.alpaca.markets. Keys stay in process environment and
-are never sent to the client or written to logs.
+Serves a cookie-gated installable app, with the token path still supported.
+Alpaca access is GET-only to https://paper-api.alpaca.markets. Keys and the
+desk password stay in process environment and are never sent to the client
+or written to logs.
 """
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import logging
 import os
 import re
+import threading
+import time
+from collections import defaultdict
 from pathlib import Path
 
-from flask import Flask, Response, abort, jsonify, request, send_from_directory
+from flask import (
+    Flask,
+    Response,
+    abort,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+)
 
 from desk import PAPER_TRADE_BASE, build_desk
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
+COOKIE_NAME = "desk_session"
+COOKIE_MAX_AGE = 90 * 24 * 60 * 60
+SESSION_MAC_MSG = b"paper-desk-session-v1"
+LOGIN_WINDOW_SEC = 10 * 60
+LOGIN_MAX_FAILS = 8
+LOGIN_FAIL_DELAY_SEC = 0.45
+LOGIN_LOCK_DELAY_SEC = 1.5
 
 # Access-token paths must not appear in process logs.
 _TOKEN_PATH = re.compile(r"/d/[A-Za-z0-9_\-]+")
+_login_failures: dict[str, list[float]] = defaultdict(list)
+_login_lock = threading.Lock()
+_STATIC_FILES = {
+    "app.css",
+    "app.js",
+    "icon-192.png",
+    "icon-512.png",
+    "apple-touch-icon.png",
+    "favicon.ico",
+}
 
 
 class _RedactTokenFilter(logging.Filter):
@@ -60,45 +90,113 @@ def _token_ok(candidate: str) -> bool:
     return hmac.compare_digest(candidate, expected)
 
 
+def _session_mac() -> str:
+    token = _access_token()
+    if not token:
+        return ""
+    return hmac.new(token.encode("utf-8"), SESSION_MAC_MSG, hashlib.sha256).hexdigest()
+
+
+def _cookie_ok() -> bool:
+    expected = _session_mac()
+    cookie = (request.cookies.get(COOKIE_NAME) or "").strip()
+    if not expected or not cookie:
+        return False
+    return hmac.compare_digest(cookie, expected)
+
+
+def _authorized() -> bool:
+    return _cookie_ok() or False
+
+
+def _path_token() -> str | None:
+    parts = request.path.strip("/").split("/")
+    if len(parts) >= 2 and parts[0] == "d" and parts[1]:
+        return parts[1]
+    return None
+
+
+def _token_path_ok() -> bool:
+    token = _path_token()
+    return bool(token) and _token_ok(token)
+
+
+def _can_view_desk() -> bool:
+    return _cookie_ok() or _token_path_ok()
+
+
+def _cookie_secure() -> bool:
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip()
+    return request.is_secure or proto == "https"
+
+
+def _set_session_cookie(response: Response) -> Response:
+    value = _session_mac()
+    if not value:
+        return response
+    response.set_cookie(
+        COOKIE_NAME,
+        value=value,
+        max_age=COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="Lax",
+        secure=_cookie_secure(),
+        path="/",
+    )
+    return response
+
+
+def _clear_session_cookie(response: Response) -> Response:
+    response.set_cookie(
+        COOKIE_NAME,
+        value="",
+        max_age=0,
+        httponly=True,
+        samesite="Lax",
+        secure=_cookie_secure(),
+        path="/",
+    )
+    return response
+
+
+def _client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For") or ""
+    if forwarded:
+        return forwarded.split(",")[0].strip() or "unknown"
+    return request.remote_addr or "unknown"
+
+
+def _login_locked(ip: str) -> bool:
+    now = time.time()
+    with _login_lock:
+        hits = [t for t in _login_failures.get(ip, []) if now - t < LOGIN_WINDOW_SEC]
+        _login_failures[ip] = hits
+        return len(hits) >= LOGIN_MAX_FAILS
+
+
+def _record_login_failure(ip: str) -> None:
+    with _login_lock:
+        _login_failures[ip].append(time.time())
+
+
 def _client_error(status: int, message: str):
     return jsonify({"error": message}), status
 
 
-@app.get("/healthz")
-def healthz():
-    """Unauthenticated liveness probe. No desk data, no secrets."""
-    return jsonify({"ok": True, "service": "paper-trading-desk", "paper_only": True})
+def _no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
-@app.get("/")
-def root():
-    return Response(
-        (
-            "<!doctype html><html lang='en'><meta charset='utf-8'>"
-            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-            "<title>Private app</title>"
-            "<body style='font-family:system-ui,sans-serif;background:#0c1118;"
-            "color:#e8eef5;display:grid;place-items:center;min-height:100vh;margin:0'>"
-            "<p>This paper trading desk is private. Open the saved link to view it.</p>"
-            "</body></html>"
-        ),
-        status=200,
-        mimetype="text/html",
-    )
+def _login_page(wrong: bool = False, status: int = 200) -> Response:
+    html = (STATIC / "login.html").read_text()
+    error = '<p class="error" role="alert">Wrong password</p>' if wrong else ""
+    html = html.replace("<!--ERROR-->", error)
+    resp = Response(html, status=status, mimetype="text/html")
+    return _no_store(resp)
 
 
-@app.get("/d/<token>/")
-@app.get("/d/<token>")
-def desk_page(token: str):
-    if not _token_ok(token):
-        abort(404)
-    return send_from_directory(STATIC, "index.html")
-
-
-@app.get("/d/<token>/api/desk")
-def desk_api(token: str):
-    if not _token_ok(token):
-        abort(404)
+def _desk_payload_response():
     try:
         payload = build_desk()
     except RuntimeError:
@@ -110,94 +208,161 @@ def desk_api(token: str):
     return response
 
 
-@app.get("/d/<token>/manifest.json")
-def manifest(token: str):
-    if not _token_ok(token):
-        abort(404)
-    # Scope and start_url include the token so Chrome installs the gated URL.
-    prefix = f"/d/{token}/"
-    body = {
+def _manifest_body() -> dict:
+    return {
         "name": "Romz Paper Desk",
         "short_name": "Paper Desk",
         "description": "Read-only virtual $100 paper trading desk.",
-        "start_url": prefix,
-        "scope": prefix,
+        "start_url": "/",
+        "scope": "/",
+        "id": "/",
         "display": "standalone",
         "orientation": "portrait",
-        "background_color": "#0c1118",
-        "theme_color": "#0c1118",
+        "background_color": "#070b11",
+        "theme_color": "#070b11",
         "icons": [
             {
-                "src": prefix + "icon-192.png",
+                "src": "/icon-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": prefix + "icon-512.png",
+                "src": "/icon-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": prefix + "icon-192.png",
+                "src": "/icon-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "maskable",
             },
             {
-                "src": prefix + "icon-512.png",
+                "src": "/icon-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "maskable",
             },
         ],
     }
-    resp = jsonify(body)
-    resp.headers["Content-Type"] = "application/manifest+json"
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
 
 
-@app.get("/d/<token>/sw.js")
-def service_worker(token: str):
-    if not _token_ok(token):
-        abort(404)
-    resp = send_from_directory(STATIC, "sw.js", mimetype="application/javascript")
-    # Limit the worker to this gated path.
-    resp.headers["Service-Worker-Allowed"] = f"/d/{token}/"
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
-
-
-@app.get("/d/<token>/<path:filename>")
-def static_file(token: str, filename: str):
-    if not _token_ok(token):
-        abort(404)
-    allowed = {
-        "app.css",
-        "app.js",
-        "icon-192.png",
-        "icon-512.png",
-        "apple-touch-icon.png",
-        "favicon.ico",
-    }
-    name = Path(filename).name
-    if name not in allowed:
-        abort(404)
-    return send_from_directory(STATIC, name)
-
-
-# Belt and suspenders: this app has no order routes, but refuse accidental posts
-# to anything that is not a static form (there are none).
 @app.before_request
-def _block_write_methods():
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+def _method_guard():
+    if request.method in {"PUT", "PATCH", "DELETE"}:
+        return _client_error(405, "This app is read-only.")
+    if request.method == "POST" and request.path.rstrip("/") not in {"/login", "/logout"}:
         return _client_error(405, "This app is read-only.")
     return None
 
 
-# Imported so tests and grep can see the paper-only constraint.
+@app.get("/healthz")
+def healthz():
+    """Unauthenticated liveness probe. No desk data, no secrets."""
+    return jsonify({"ok": True, "service": "paper-trading-desk", "paper_only": True})
+
+
+@app.get("/")
+def root():
+    if _cookie_ok():
+        resp = send_from_directory(STATIC, "index.html")
+        return _no_store(resp)
+    return _login_page()
+
+
+@app.post("/login")
+def login():
+    ip = _client_ip()
+    locked = _login_locked(ip)
+    password = (request.form.get("password") or request.form.get("desk_password") or "").strip()
+    ok = _token_ok(password)
+    if ok:
+        resp = redirect("/", code=303)
+        return _no_store(_set_session_cookie(resp))
+    _record_login_failure(ip)
+    time.sleep(LOGIN_LOCK_DELAY_SEC if locked else LOGIN_FAIL_DELAY_SEC)
+    return _login_page(wrong=True, status=401)
+
+
+@app.post("/logout")
+def logout():
+    resp = redirect("/", code=303)
+    return _no_store(_clear_session_cookie(resp))
+
+
+@app.get("/api/desk")
+def api_desk():
+    if not _cookie_ok():
+        return _client_error(401, "Sign in required.")
+    return _desk_payload_response()
+
+
+@app.get("/manifest.json")
+def manifest():
+    resp = jsonify(_manifest_body())
+    resp.headers["Content-Type"] = "application/manifest+json"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/sw.js")
+def service_worker():
+    resp = send_from_directory(STATIC, "sw.js", mimetype="application/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/d/<token>/")
+@app.get("/d/<token>")
+def desk_page(token: str):
+    if not _token_ok(token):
+        abort(404)
+    resp = send_from_directory(STATIC, "index.html")
+    return _no_store(resp)
+
+
+@app.get("/d/<token>/api/desk")
+def desk_api(token: str):
+    if not _token_ok(token):
+        abort(404)
+    return _desk_payload_response()
+
+
+@app.get("/d/<token>/manifest.json")
+def token_manifest(token: str):
+    if not _token_ok(token):
+        abort(404)
+    return manifest()
+
+
+@app.get("/d/<token>/sw.js")
+def token_service_worker(token: str):
+    if not _token_ok(token):
+        abort(404)
+    return service_worker()
+
+
+@app.get("/d/<token>/<path:filename>")
+def token_static_file(token: str, filename: str):
+    if not _token_ok(token):
+        abort(404)
+    name = Path(filename).name
+    if name not in _STATIC_FILES:
+        abort(404)
+    return send_from_directory(STATIC, name)
+
+
+@app.get("/<path:filename>")
+def public_static(filename: str):
+    name = Path(filename).name
+    if name not in _STATIC_FILES:
+        abort(404)
+    return send_from_directory(STATIC, name)
+
+
 assert PAPER_TRADE_BASE == "https://paper-api.alpaca.markets"
 
 

@@ -6,24 +6,25 @@ Live prices come from server-side **GET** calls to `https://paper-api.alpaca.mar
 
 This is not the $100k Alpaca paper account balance. The desk tracks its own $100 bankroll.
 
-## Access gate
+## Open the desk
 
-The page is public by URL, so the app is served only at a long random path:
+Open **https://paper-trading-desk-mwwm.onrender.com/** and enter the desk password (the `DESK_ACCESS_TOKEN` value you set on Render). A successful sign-in stores an HttpOnly session cookie for 90 days. The cookie holds an HMAC of the password, never the password itself.
 
-`https://<service>.onrender.com/d/<token>/`
+The older token path `/d/<token>/` still works.
 
-The token is stored as the Render env var `DESK_ACCESS_TOKEN` and in a file on the trading box:
+Do not commit the password or put it in this README. It lives as the Render env var `DESK_ACCESS_TOKEN`. A box copy may also exist at `/workspace/trading-desk/.app_access_token`, but the value on Render is the one that matters and may be different.
 
-`/workspace/trading-desk/.app_access_token`
-
-Do not commit that file or put the token in this README. `/healthz` and `/` are public but they do not include desk data.
+`/healthz`, `/manifest.json`, and `/sw.js` are public and do not include desk data.
 
 ## Install on a Pixel (Chrome)
 
-1. Open the private desk link in Chrome (not an in-app browser).
-2. Tap Chrome’s **⋮** menu.
-3. Tap **Install app**, or **Add to Home screen** if you do not see Install app.
-4. Open the new home-screen icon. It should launch full screen.
+1. Open the plain desk URL in Chrome (not an in-app browser).
+2. Enter the desk password if asked.
+3. Tap Chrome’s **⋮** menu.
+4. Tap **Install app**, or **Add to Home screen** if you do not see Install app.
+5. Open the new home-screen icon. It should launch at `/`, then show the login screen or the desk.
+
+If an older home-screen icon still opens a `/d/…` path, remove it and install again from the plain URL.
 
 The first load can be slow: Render’s free tier spins the server down after idle time, and the first request wakes it.
 
@@ -45,15 +46,15 @@ Set `DESK_APP_DIR` if the app checkout is not at `/workspace/paper-trading-desk`
 
 The app repo is **https://github.com/Roms098/paper-trading-desk-app**.
 
-It contains no Alpaca keys and no access token. Render’s connected GitHub account is `roasaetn2-crypto`, and this checkout could not create a private repository under that user, so the service is deployed from a public repo Render can clone. The live page is still gated by the access token. If the repo is later transferred to the Render-connected GitHub account, it can be made private without changing the app.
+It contains no Alpaca keys and no access token. Render’s connected GitHub account is `roasaetn2-crypto`, and this checkout could not create a private repository under that user, so the service is deployed from a public repo Render can clone. The live page is still password-gated. If the repo is later transferred to the Render-connected GitHub account, it can be made private without changing the app.
 
 ## Render
 
 Free Python web service.
 
 - Build: `pip install -r requirements.txt`
-- Start: `gunicorn -b 0.0.0.0:$PORT app:app`
-- Required env vars (Dashboard or MCP, never in git):
+- Start: `gunicorn -c gunicorn.conf.py app:app`
+- Required env vars (Dashboard or MCP, never in git; do not change them here unless asked):
   - `ALPACA_API_KEY`
   - `ALPACA_SECRET_KEY`
   - `DESK_ACCESS_TOKEN`
@@ -65,7 +66,7 @@ Free Python web service.
 export DESK_ACCESS_TOKEN="$(cat /workspace/trading-desk/.app_access_token)"
 # Also set ALPACA_API_KEY and ALPACA_SECRET_KEY from the box environment.
 pip install -r requirements.txt
-PORT=10000 gunicorn -b 0.0.0.0:$PORT app:app
+PORT=10000 gunicorn -c gunicorn.conf.py app:app
 ```
 
-Then open `/d/<token>/`. Do not print the token into logs or tickets.
+Then open `/` and sign in. Do not print the password into logs or tickets.

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b11" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Paper Desk" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="stylesheet" href="/app.css" />
+  <title>Paper Desk</title>
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <img class="login-mark" src="/icon-192.png" alt="" width="72" height="72" />
+    <p class="kicker">Paper · Auto · Read-only</p>
+    <h1>Trading Desk</h1>
+    <p class="login-sub">Virtual $100 bankroll on Alpaca paper. Enter the desk password to open it.</p>
+    <form method="post" action="/login" autocomplete="current-password">
+      <label for="password">Desk password</label>
+      <input id="password" name="password" type="password" required autofocus spellcheck="false" />
+      <!--ERROR-->
+      <button type="submit" class="primary">Open desk</button>
+    </form>
+  </main>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
