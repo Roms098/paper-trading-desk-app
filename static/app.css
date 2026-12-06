@@ -333,3 +333,61 @@ footer { margin-top: 0.55rem; }
 @media (min-width: 640px) {
   body { padding-top: 28px; }
 }
+.banner button,
+.banner-connect {
+  margin-left: 8px;
+  margin-top: 8px;
+  background: var(--teal);
+  color: #06211c;
+  border: 0;
+  font-weight: 700;
+}
+.sheet {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  display: grid;
+  place-items: end center;
+  z-index: 20;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.sheet[hidden] { display: none !important; }
+.sheet-card {
+  width: 100%;
+  max-width: 22rem;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 22px;
+  padding: 22px 20px 16px;
+  max-height: min(92vh, 40rem);
+  overflow: auto;
+}
+.sheet-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  text-transform: none;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.sheet-card label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 650;
+  margin: 12px 0 8px;
+}
+.sheet-card input[type="password"] {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 14px;
+  font: inherit;
+  font-size: 1.05rem;
+}
+.sheet-card .primary { width: 100%; margin-top: 14px; }
+.sheet-card #connect-test { width: 100%; margin-top: 8px; }
+.sheet-card .linkish { display: block; width: 100%; text-align: center; margin-top: 6px; }
+.connect-status { min-height: 1.2em; margin: 10px 0 0; font-weight: 650; }
+.connect-status.ok { color: var(--up); }
+.connect-status.bad { color: var(--down); }

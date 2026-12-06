@@ -28,7 +28,7 @@ from flask import (
     send_from_directory,
 )
 
-from desk import PAPER_TRADE_BASE, build_desk, price_health
+from desk import PAPER_TRADE_BASE, bind_request_keys, build_desk, check_alpaca, clear_request_keys, price_health
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -77,6 +77,20 @@ def _install_log_redaction() -> None:
 _install_log_redaction()
 
 app = Flask(__name__)
+
+
+def _bind_device_alpaca() -> None:
+    """Read client paper keys only after the caller has authorized the request."""
+    bind_request_keys(
+        request.headers.get("X-Alpaca-Key"),
+        request.headers.get("X-Alpaca-Secret"),
+    )
+
+
+@app.teardown_request
+def _clear_device_alpaca(_exc: BaseException | None = None):
+    clear_request_keys()
+
 
 
 def _access_token() -> str:
@@ -197,6 +211,7 @@ def _login_page(wrong: bool = False, status: int = 200) -> Response:
 
 
 def _desk_payload_response():
+    _bind_device_alpaca()
     try:
         payload = build_desk()
     except RuntimeError:
@@ -204,6 +219,14 @@ def _desk_payload_response():
     except Exception:
         return _client_error(500, "The desk could not be loaded.")
     response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _alpaca_check_response():
+    _bind_device_alpaca()
+    result = check_alpaca()
+    response = jsonify(result)
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -311,6 +334,13 @@ def api_desk():
     return _desk_payload_response()
 
 
+@app.get("/api/alpaca-check")
+def api_alpaca_check():
+    if not _cookie_ok():
+        return _client_error(401, "Sign in required.")
+    return _alpaca_check_response()
+
+
 @app.get("/manifest.json")
 def manifest():
     resp = jsonify(_manifest_body())
@@ -341,6 +371,13 @@ def desk_api(token: str):
     if not _token_ok(token):
         abort(404)
     return _desk_payload_response()
+
+
+@app.get("/d/<token>/api/alpaca-check")
+def token_alpaca_check(token: str):
+    if not _token_ok(token):
+        abort(404)
+    return _alpaca_check_response()
 
 
 @app.get("/d/<token>/manifest.json")

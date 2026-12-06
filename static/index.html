@@ -23,6 +23,7 @@
         <h1>Trading Desk</h1>
       </div>
       <div class="top-actions">
+        <button type="button" id="connect-open">Connect Alpaca</button>
         <button type="button" id="refresh" aria-label="Refresh">Refresh</button>
         <form method="post" action="/logout">
           <button type="submit" class="linkish">Log out</button>
@@ -59,6 +60,22 @@
     <footer>
       Virtual $100 paper desk. Not the $100k Alpaca paper balance. This app cannot place, cancel, or close orders.
     </footer>
+  </div>
+
+  <div id="connect" class="sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-labelledby="connect-title">
+      <h2 id="connect-title">Connect Alpaca</h2>
+      <p class="login-sub">Paste your <strong>paper</strong> keys only. The Key ID starts with <strong>PK</strong>. Keys stay on this phone and are never stored on the server.</p>
+      <label for="alpaca-key">Key ID (starts with PK)</label>
+      <input id="alpaca-key" name="alpaca-key" type="password" autocomplete="off" spellcheck="false" />
+      <label for="alpaca-secret">Secret Key</label>
+      <input id="alpaca-secret" name="alpaca-secret" type="password" autocomplete="off" spellcheck="false" />
+      <p id="connect-status" class="connect-status" role="status"></p>
+      <button type="button" class="primary" id="connect-save">Save</button>
+      <button type="button" id="connect-test">Test connection</button>
+      <button type="button" class="linkish" id="connect-forget">Forget keys</button>
+      <button type="button" class="linkish" id="connect-close">Close</button>
+    </div>
   </div>
   <script src="/app.js"></script>
 </body>

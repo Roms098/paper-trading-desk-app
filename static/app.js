@@ -7,6 +7,122 @@ const money = (n, digits = 2) => {
 const px = (n) => (n === null || n === undefined || Number.isNaN(Number(n)) ? "—" : Number(n).toFixed(2));
 const cls = (n) => (Number(n) > 0.004 ? "up" : Number(n) < -0.004 ? "down" : "");
 const API = location.pathname.startsWith("/d/") ? "api/desk" : "/api/desk";
+const CHECK = location.pathname.startsWith("/d/") ? "api/alpaca-check" : "/api/alpaca-check";
+const LS_KEY = "paperdesk.alpaca.keyId";
+const LS_SECRET = "paperdesk.alpaca.secret";
+let autoOpenedConnect = false;
+
+function storedKeys() {
+  return {
+    key: (localStorage.getItem(LS_KEY) || "").trim(),
+    secret: (localStorage.getItem(LS_SECRET) || "").trim(),
+  };
+}
+
+function alpacaHeaders(key, secret) {
+  const headers = {};
+  if (key && secret) {
+    headers["X-Alpaca-Key"] = key;
+    headers["X-Alpaca-Secret"] = secret;
+  }
+  return headers;
+}
+
+function openConnect() {
+  const panel = document.getElementById("connect");
+  if (!panel) return;
+  const saved = storedKeys();
+  const keyInput = document.getElementById("alpaca-key");
+  const secretInput = document.getElementById("alpaca-secret");
+  if (keyInput && !keyInput.value) keyInput.value = saved.key;
+  if (secretInput && !secretInput.value) secretInput.value = saved.secret;
+  setConnectStatus(saved.key ? "Keys are saved on this phone." : "", false);
+  panel.hidden = false;
+}
+
+function closeConnect() {
+  const panel = document.getElementById("connect");
+  if (panel) panel.hidden = true;
+}
+
+function setConnectStatus(text, bad) {
+  const el = document.getElementById("connect-status");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("ok", !!text && !bad);
+  el.classList.toggle("bad", !!text && !!bad);
+}
+
+function currentConnectFields() {
+  return {
+    key: (document.getElementById("alpaca-key")?.value || "").trim(),
+    secret: (document.getElementById("alpaca-secret")?.value || "").trim(),
+  };
+}
+
+async function testConnection() {
+  const { key, secret } = currentConnectFields();
+  if (!key || !secret) {
+    setConnectStatus("Enter both the paper Key ID and Secret Key.", true);
+    return;
+  }
+  if (!key.startsWith("PK")) {
+    setConnectStatus("Use paper keys only. The Key ID should start with PK.", true);
+    return;
+  }
+  setConnectStatus("Testing…", false);
+  try {
+    const res = await fetch(CHECK, {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: alpacaHeaders(key, secret),
+    });
+    if (res.status === 401 || res.status === 404) {
+      setConnectStatus("Sign in required.", true);
+      return;
+    }
+    const data = await res.json();
+    if (data.ok && data.alpaca_status === 200) {
+      setConnectStatus("OK — paper connection works.", false);
+    } else if (data.alpaca_status === 401 || data.alpaca_status === 403) {
+      setConnectStatus("Unauthorized (" + data.alpaca_status + "). Check the paper Key ID and Secret Key.", true);
+    } else {
+      setConnectStatus(data.error || "Connection failed.", true);
+    }
+  } catch (err) {
+    setConnectStatus("Could not reach the desk. Try again in a moment.", true);
+  }
+}
+
+function saveKeys() {
+  const { key, secret } = currentConnectFields();
+  if (!key || !secret) {
+    setConnectStatus("Enter both the paper Key ID and Secret Key.", true);
+    return;
+  }
+  if (!key.startsWith("PK")) {
+    setConnectStatus("Use paper keys only. The Key ID should start with PK.", true);
+    return;
+  }
+  localStorage.setItem(LS_KEY, key);
+  localStorage.setItem(LS_SECRET, secret);
+  setConnectStatus("Saved on this phone.", false);
+  closeConnect();
+  load().catch(showLoadError);
+}
+
+function forgetKeys() {
+  if (!window.confirm("Remove the Alpaca keys saved on this phone?")) return;
+  localStorage.removeItem(LS_KEY);
+  localStorage.removeItem(LS_SECRET);
+  const keyInput = document.getElementById("alpaca-key");
+  const secretInput = document.getElementById("alpaca-secret");
+  if (keyInput) keyInput.value = "";
+  if (secretInput) secretInput.value = "";
+  setConnectStatus("Keys removed from this phone.", false);
+  closeConnect();
+  load().catch(showLoadError);
+}
 
 function rangeBar(t) {
   const stop = Number(t.stop);
@@ -37,7 +153,19 @@ function render(data) {
   updated.textContent = data.updated_at ? "Updated " + data.updated_at + " · " + market : "";
   if (data.price_error) {
     banner.hidden = false;
-    banner.textContent = data.price_error;
+    banner.textContent = "";
+    const note = document.createElement("span");
+    note.textContent = data.price_error + " ";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "banner-connect";
+    btn.textContent = "Connect Alpaca";
+    btn.addEventListener("click", openConnect);
+    banner.append(note, btn);
+    if (!autoOpenedConnect) {
+      autoOpenedConnect = true;
+      openConnect();
+    }
   } else {
     banner.hidden = true;
     banner.textContent = "";
@@ -107,7 +235,12 @@ function render(data) {
 }
 
 async function load() {
-  const res = await fetch(API, { cache: "no-store", credentials: "same-origin" });
+  const saved = storedKeys();
+  const res = await fetch(API, {
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: alpacaHeaders(saved.key, saved.secret),
+  });
   if (res.status === 401 || res.status === 404) {
     if (!location.pathname.startsWith("/d/")) location.href = "/";
     throw new Error("auth required");
@@ -161,6 +294,23 @@ if (document.getElementById("bankroll")) {
     }
   }, { passive: true });
 })();
+
+const connectOpen = document.getElementById("connect-open");
+if (connectOpen) connectOpen.addEventListener("click", openConnect);
+const connectClose = document.getElementById("connect-close");
+if (connectClose) connectClose.addEventListener("click", closeConnect);
+const connectSave = document.getElementById("connect-save");
+if (connectSave) connectSave.addEventListener("click", saveKeys);
+const connectTest = document.getElementById("connect-test");
+if (connectTest) connectTest.addEventListener("click", testConnection);
+const connectForget = document.getElementById("connect-forget");
+if (connectForget) connectForget.addEventListener("click", forgetKeys);
+const connect = document.getElementById("connect");
+if (connect) {
+  connect.addEventListener("click", (event) => {
+    if (event.target === connect) closeConnect();
+  });
+}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});

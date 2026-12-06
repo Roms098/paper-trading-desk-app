@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import time
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 PAPER_TRADE_BASE = "https://paper-api.alpaca.markets"
+DATA_ALPACA_BASE = "https://data.alpaca.markets"
 MANILA = ZoneInfo("Asia/Manila")
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / "state"
@@ -176,7 +178,13 @@ _health: dict[str, Any] = {
 }
 
 
+# Per-request keys from the signed-in browser. Never logged or cached.
+_request_alpaca: ContextVar[tuple[str, str] | None] = ContextVar("request_alpaca", default=None)
+_request_key_error: ContextVar[str | None] = ContextVar("request_key_error", default=None)
+
+
 class AlpacaError(RuntimeError):
+
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
@@ -190,16 +198,55 @@ def _clean_secret(value: str | None) -> str:
 
 
 def alpaca_keys_present() -> bool:
+    """True when server env keys are set. Does not inspect request headers."""
     key = _clean_secret(os.environ.get("ALPACA_API_KEY"))
     secret = _clean_secret(os.environ.get("ALPACA_SECRET_KEY"))
     return bool(key and secret)
 
 
+def using_device_keys() -> bool:
+    return _request_alpaca.get() is not None
+
+
+def client_key_error() -> str | None:
+    return _request_key_error.get()
+
+
+def clear_request_keys() -> None:
+    _request_alpaca.set(None)
+    _request_key_error.set(None)
+
+
+def bind_request_keys(key_header: str | None, secret_header: str | None) -> None:
+    """Use browser-supplied paper keys for this request only. Never stores them."""
+    clear_request_keys()
+    key = _clean_secret(key_header)
+    secret = _clean_secret(secret_header)
+    if not key and not secret:
+        return
+    if not key or not secret:
+        _request_key_error.set("Enter both the paper Key ID and Secret Key.")
+        return
+    if not key.startswith("PK"):
+        _request_key_error.set("Use paper keys only. The Key ID should start with PK.")
+        return
+    _request_alpaca.set((key, secret))
+
+
 def _headers() -> dict[str, str]:
+    pair = _request_alpaca.get()
+    if pair is not None:
+        return {
+            "APCA-API-KEY-ID": pair[0],
+            "APCA-API-SECRET-KEY": pair[1],
+        }
     key = _clean_secret(os.environ.get("ALPACA_API_KEY"))
     secret = _clean_secret(os.environ.get("ALPACA_SECRET_KEY"))
     if not key or not secret:
-        raise AlpacaError("Alpaca keys are missing on the server.", status=None)
+        raise AlpacaError(
+            "Alpaca keys are not connected. Tap Connect Alpaca and paste your paper Key ID (starts with PK) and Secret Key.",
+            status=None,
+        )
     return {
         "APCA-API-KEY-ID": key,
         "APCA-API-SECRET-KEY": secret,
@@ -207,10 +254,10 @@ def _headers() -> dict[str, str]:
 
 
 def _alpaca_message(status: int | None, missing: bool = False) -> str:
-    if missing or status is None and not alpaca_keys_present():
+    if missing or (status is None and not alpaca_keys_present() and not using_device_keys()):
         return (
-            "Alpaca keys are missing on the server. "
-            "Set ALPACA_API_KEY and ALPACA_SECRET_KEY to the paper keys."
+            "Alpaca keys are not connected. Tap Connect Alpaca and paste your "
+            "paper Key ID (starts with PK) and Secret Key."
         )
     if status == 401:
         return "Alpaca keys rejected (401). Use paper keys from the Alpaca paper dashboard."
@@ -221,13 +268,15 @@ def _alpaca_message(status: int | None, missing: bool = False) -> str:
     return "Alpaca paper prices are unavailable."
 
 
-def paper_get(path: str, params: dict | None = None) -> Any:
-    """GET only, and only from the Alpaca paper trading API."""
+def _alpaca_get(base: str, path: str, params: dict | None = None) -> Any:
+    """GET only, and only to the paper trade API or the Alpaca data API."""
+    if base not in {PAPER_TRADE_BASE, DATA_ALPACA_BASE}:
+        raise RuntimeError("refusing to call an unknown Alpaca host")
     if not path.startswith("/") or ".." in path or path.startswith("//"):
-        raise ValueError("invalid paper API path")
-    url = PAPER_TRADE_BASE + path
-    if not url.startswith(PAPER_TRADE_BASE + "/"):
-        raise RuntimeError("refusing to call a non-paper Alpaca URL")
+        raise ValueError("invalid Alpaca API path")
+    url = base + path
+    if not url.startswith(base + "/"):
+        raise RuntimeError("refusing to call a non-Alpaca URL")
     try:
         response = requests.get(url, headers=_headers(), params=params, timeout=20)
     except AlpacaError:
@@ -242,6 +291,16 @@ def paper_get(path: str, params: dict | None = None) -> Any:
     if response.status_code == 204 or not response.content:
         return None
     return response.json()
+
+
+def paper_get(path: str, params: dict | None = None) -> Any:
+    """GET only, and only from the Alpaca paper trading API."""
+    return _alpaca_get(PAPER_TRADE_BASE, path, params)
+
+
+def data_get(path: str, params: dict | None = None) -> Any:
+    """GET only, and only from the Alpaca market data API."""
+    return _alpaca_get(DATA_ALPACA_BASE, path, params)
 
 
 def _parse_money(value: Any) -> float | None:
@@ -360,9 +419,41 @@ def price_health() -> dict[str, Any]:
     }
 
 
+def check_alpaca() -> dict[str, Any]:
+    """Logged-in probe. Returns only status, never keys."""
+    err = client_key_error()
+    if err:
+        return {"ok": False, "alpaca_status": None, "error": err, "source": "device"}
+    if using_device_keys():
+        source = "device"
+    elif alpaca_keys_present():
+        source = "server"
+    else:
+        return {
+            "ok": False,
+            "alpaca_status": None,
+            "error": _alpaca_message(None, missing=True),
+            "source": "none",
+        }
+    try:
+        paper_get("/v2/clock")
+        return {"ok": True, "alpaca_status": 200, "source": source}
+    except AlpacaError as exc:
+        return {
+            "ok": False,
+            "alpaca_status": exc.status,
+            "error": _alpaca_message(exc.status),
+            "source": source,
+        }
+
+
 def _live_snapshot(symbols: list[str] | None = None) -> tuple[dict[str, dict], dict | None, str | None, dict[str, float], str]:
+
     now = time.time()
-    if _cache["positions"] is not None and now - _cache["t"] < _CACHE_SEC:
+    device = using_device_keys()
+    key_err = client_key_error()
+    # Never reuse the process cache for device-supplied keys.
+    if not device and not key_err and _cache["positions"] is not None and now - _cache["t"] < _CACHE_SEC:
         return (
             _cache["positions"],
             _cache["clock"],
@@ -375,34 +466,39 @@ def _live_snapshot(symbols: list[str] | None = None) -> tuple[dict[str, dict], d
     error = None
     prices: dict[str, float] = {}
     source = "cost"
-    alpaca_status = None
-    missing = not alpaca_keys_present()
-    try:
-        rows = paper_get("/v2/positions") or []
-        if isinstance(rows, dict):
-            rows = [rows]
-        for row in rows:
-            symbol = (row.get("symbol") or "").upper()
-            if symbol:
-                positions[symbol] = row
-                last = _to_float(row.get("current_price") or row.get("lastday_price"))
-                if last:
-                    prices[symbol] = last
-        source = "alpaca_paper"
+    missing = not device and not alpaca_keys_present()
+    if key_err:
+        error = key_err
+        log.warning("Alpaca device keys were rejected before the request.")
+    else:
         try:
-            clock = paper_get("/v2/clock")
+            rows = paper_get("/v2/positions") or []
+            if isinstance(rows, dict):
+                rows = [rows]
+            for row in rows:
+                symbol = (row.get("symbol") or "").upper()
+                if symbol:
+                    positions[symbol] = row
+                    last = _to_float(row.get("current_price") or row.get("lastday_price"))
+                    if last:
+                        prices[symbol] = last
+            source = "alpaca_paper"
+            try:
+                clock = paper_get("/v2/clock")
+            except AlpacaError as exc:
+                log.warning("Alpaca GET /v2/clock failed with %s", exc.status or "an error")
+            if not device:
+                _record_health(ok=True, status=200, source="alpaca_paper")
         except AlpacaError as exc:
-            log.warning("Alpaca GET /v2/clock failed with %s", exc.status or "an error")
-        _record_health(ok=True, status=200, source="alpaca_paper")
-    except AlpacaError as exc:
-        alpaca_status = exc.status
-        error = _alpaca_message(exc.status, missing=missing)
-        log.warning("Alpaca positions failed: %s", error)
-        _record_health(ok=False, status=exc.status, source=None)
-    except Exception:
-        error = "Alpaca paper prices are unavailable."
-        log.warning("Alpaca positions failed with an unexpected error.")
-        _record_health(ok=False, status=None, source=None)
+            error = _alpaca_message(exc.status, missing=missing)
+            log.warning("Alpaca positions failed: %s", error)
+            if not device:
+                _record_health(ok=False, status=exc.status, source=None)
+        except Exception:
+            error = "Alpaca paper prices are unavailable."
+            log.warning("Alpaca positions failed with an unexpected error.")
+            if not device:
+                _record_health(ok=False, status=None, source=None)
 
     needed = [(s or "").upper() for s in (symbols or []) if s]
     missing_px = [s for s in needed if s not in prices]
@@ -424,16 +520,17 @@ def _live_snapshot(symbols: list[str] | None = None) -> tuple[dict[str, dict], d
         elif error:
             error = error + " Nasdaq public prices were also unavailable."
 
-    _cache.update(
-        {
-            "t": now,
-            "positions": positions,
-            "clock": clock,
-            "error": error,
-            "prices": prices,
-            "source": source,
-        }
-    )
+    if not device and not key_err:
+        _cache.update(
+            {
+                "t": now,
+                "positions": positions,
+                "clock": clock,
+                "error": error,
+                "prices": prices,
+                "source": source,
+            }
+        )
     return positions, clock, error, prices, source
 
 

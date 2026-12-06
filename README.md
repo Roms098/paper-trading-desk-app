@@ -16,6 +16,11 @@ Do not commit the password or put it in this README. It lives as the Render env 
 
 `/healthz`, `/manifest.json`, and `/sw.js` are public and do not include desk data.
 
+
+## Connect Alpaca keys
+
+After you sign in, tap **Connect Alpaca**. Paste the paper Key ID (it starts with `PK`) and Secret Key from the Alpaca paper dashboard. The keys stay in this phone's browser storage and are sent to the desk over HTTPS only while you are signed in. They are never stored on the server. You can test the connection or forget the keys at any time. If no keys are connected, the desk still shows Nasdaq public prices and the ledger.
+
 ## Install on a Pixel (Chrome)
 
 1. Open the plain desk URL in Chrome (not an in-app browser).
