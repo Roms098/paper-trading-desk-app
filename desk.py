@@ -26,7 +26,17 @@ PAPER_TRADE_BASE = "https://paper-api.alpaca.markets"
 DATA_ALPACA_BASE = "https://data.alpaca.markets"
 MANILA = ZoneInfo("Asia/Manila")
 ROOT = Path(__file__).resolve().parent
-STATE_DIR = ROOT / "state"
+
+
+def state_dir() -> Path:
+    """Ledger folder. Defaults to ./state (Render). Termux may set PAPER_DESK_STATE_DIR."""
+    override = (os.environ.get("PAPER_DESK_STATE_DIR") or "").strip()
+    if override:
+        return Path(override)
+    return ROOT / "state"
+
+
+STATE_DIR = ROOT / "state"  # default path; prefer state_dir() so an override is honored
 
 # NYSE full-day closures, weekday observances. Enough years for the 30-day rule.
 US_MARKET_HOLIDAYS = {
@@ -151,7 +161,7 @@ def load_json(path: Path, default: Any) -> Any:
 
 
 def load_open_trades(path: Path | None = None) -> list[dict]:
-    path = path or (STATE_DIR / "open_trades.csv")
+    path = path or (state_dir() / "open_trades.csv")
     if not path.exists():
         return []
     with path.open(newline="") as fh:
@@ -544,9 +554,9 @@ def _realized_pnl(ledger: dict) -> float:
 
 
 def build_desk() -> dict:
-    rules = load_json(STATE_DIR / "rules.json", {})
-    ledger = load_json(STATE_DIR / "bankroll.json", {})
-    closed = load_json(STATE_DIR / "closed_trades.json", [])
+    rules = load_json(state_dir() / "rules.json", {})
+    ledger = load_json(state_dir() / "bankroll.json", {})
+    closed = load_json(state_dir() / "closed_trades.json", [])
     trades = load_open_trades()
     wanted = [(t.get("symbol") or "").upper() for t in trades if not is_dead(t)]
     positions, clock, price_error, live_prices, price_source = _live_snapshot(wanted)
@@ -653,7 +663,7 @@ def build_desk() -> dict:
     cash_slots = int(cash // size_usd) if size_usd and cash >= size_usd else 0
     free_slots = max(0, min(effective_max - slots_used, cash_slots))
 
-    log_path = STATE_DIR / "log_excerpt.md"
+    log_path = state_dir() / "log_excerpt.md"
     log_excerpt = log_path.read_text() if log_path.exists() else ""
 
     market = None

@@ -135,7 +135,7 @@ fi
 
 if [ ! -f "$DEST/.env" ]; then
   if [ "${PAPER_DESK_SKIP_KEYS:-}" = "1" ]; then
-    echo "Skipped key prompt. Run 'desk keys' (or 'paper-desk keys') before status or preview."
+    echo "Skipped key prompt. Keys are optional. Run 'desk keys' later if you want live prices."
   else
     if [ "$installed_desk" -eq 1 ]; then
       "$PREFIX/bin/desk" keys
@@ -148,12 +148,12 @@ fi
 echo
 echo "Paper desk is in $DEST (this folder only; other desks were not changed)."
 if [ "$installed_desk" -eq 1 ]; then
-  echo "Commands: desk status | desk preview | desk update | desk keys"
+  echo "Commands: desk status | desk preview | desk update | desk keys | desk server"
   echo "Orders:     desk run --i-understand-box-also-trades"
   echo "  The box already trades this same paper account at 9:30 PM Manila on weekdays."
   echo "  Prefer desk preview here so you do not double-order."
 else
   echo "The name 'desk' was already taken, so the launcher is 'paper-desk'."
-  echo "Commands: paper-desk status | paper-desk preview | paper-desk update | paper-desk keys"
+  echo "Commands: paper-desk status | paper-desk preview | paper-desk update | paper-desk keys | paper-desk server"
 fi
 echo "Live mode is not available on the phone."

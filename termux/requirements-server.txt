@@ -1,0 +1,5 @@
+# Pure-Python web deps for `desk server` on Termux.
+# gunicorn is omitted on purpose (it can need a compiled greenlet).
+# Render still installs from the repo-root requirements.txt and is unchanged.
+flask==3.1.2
+requests==2.32.5

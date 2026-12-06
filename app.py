@@ -136,7 +136,47 @@ def _token_path_ok() -> bool:
 
 
 def _can_view_desk() -> bool:
-    return _cookie_ok() or _token_path_ok()
+    return _cookie_ok() or _token_path_ok() or _local_loopback_request()
+
+
+def _local_mode_configured() -> bool:
+    """True only when the Termux launcher opted into localhost-only mode.
+
+    Both PAPER_DESK_LOCAL=1 and PAPER_DESK_BIND=127.0.0.1 must be set.
+    The Render service does not set these, and gunicorn binds 0.0.0.0, so
+    this never turns on in the deployed app.
+    """
+    if (os.environ.get("PAPER_DESK_LOCAL") or "").strip() != "1":
+        return False
+    return (os.environ.get("PAPER_DESK_BIND") or "").strip() == "127.0.0.1"
+
+
+def _is_loopback_host(value: str) -> bool:
+    host = (value or "").strip().lower()
+    if host.startswith("["):
+        end = host.find("]")
+        host = host[1:end] if end > 0 else host.strip("[]")
+    elif host.count(":") == 1:
+        host = host.split(":", 1)[0]
+    return host in {"127.0.0.1", "localhost", "::1"}
+
+
+def _local_loopback_request() -> bool:
+    """Skip login only for a real loopback request in local mode.
+
+    A public proxy (including Render) sends X-Forwarded-* headers and a
+    non-loopback Host, so this stays false there even if the env vars
+    were set by mistake.
+    """
+    if not _local_mode_configured():
+        return False
+    if request.headers.get("X-Forwarded-For") or request.headers.get("X-Forwarded-Proto"):
+        return False
+    if not _is_loopback_host(request.remote_addr or ""):
+        return False
+    if not _is_loopback_host(request.host or ""):
+        return False
+    return True
 
 
 def _cookie_secure() -> bool:
@@ -301,7 +341,7 @@ def healthz():
 
 @app.get("/")
 def root():
-    if _cookie_ok():
+    if _cookie_ok() or _local_loopback_request():
         resp = send_from_directory(STATIC, "index.html")
         return _no_store(resp)
     return _login_page()
@@ -329,14 +369,14 @@ def logout():
 
 @app.get("/api/desk")
 def api_desk():
-    if not _cookie_ok():
+    if not (_cookie_ok() or _local_loopback_request()):
         return _client_error(401, "Sign in required.")
     return _desk_payload_response()
 
 
 @app.get("/api/alpaca-check")
 def api_alpaca_check():
-    if not _cookie_ok():
+    if not (_cookie_ok() or _local_loopback_request()):
         return _client_error(401, "Sign in required.")
     return _alpaca_check_response()
 

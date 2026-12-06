@@ -14,9 +14,12 @@ Paper desk (Termux) — Alpaca PAPER only. Live mode is not available here.
   desk status     GET-only bankroll and paper account check. Places nothing.
   desk preview    Plan tonight's paper job without placing orders or keeping
                   local file changes. The box still runs the real night job.
-  desk update     Pull the latest code. Keeps your .env. Refreshes the ledger
-                  mirror from the app repo when available.
+  desk update     Pull the latest desk and app code. Keeps your .env.
+                  Refreshes the ledger mirror from the app repo when available.
   desk keys       Re-enter the paper Key ID (starts with PK) and Secret.
+                  Keys are optional. An empty Key ID skips.
+  desk server     Open the Paper Desk web app at http://127.0.0.1:8787
+                  (localhost only, GET-only, no login to type).
 
   desk run --i-understand-box-also-trades
                   Places paper orders on the SAME account the box already
@@ -198,6 +201,78 @@ TXT
   python3 run_job.py auto
 }
 
+ensure_venv() {
+  local venv="$DEST/.venv"
+  local req="$SRC_DIR/termux/requirements-server.txt"
+  if [ ! -f "$req" ]; then
+    die "App server requirements are missing. Run: desk update"
+  fi
+  if [ ! -x "$venv/bin/python" ]; then
+    echo "Setting up a local Python environment (first run)..."
+    python3 -m venv "$venv" || die "Could not create $venv. In Termux try: pkg install -y python"
+  fi
+  if ! "$venv/bin/python" -c "import flask, requests" 2>/dev/null; then
+    echo "Installing Flask and Requests (pure Python wheels, no gunicorn)..."
+    "$venv/bin/python" -m pip install --disable-pip-version-check -q -r "$req" \
+      || die "pip install failed. Check the network and try again."
+  fi
+}
+
+cmd_server() {
+  need_desk
+  if [ ! -f "$SRC_DIR/app.py" ] || [ ! -f "$SRC_DIR/termux/run_local_server.py" ]; then
+    die "App code is missing at $SRC_DIR. Run: desk update"
+  fi
+  ensure_venv
+  local port="${PAPER_DESK_PORT:-8787}"
+  local url="http://127.0.0.1:${port}"
+  export PAPER_DESK_LOCAL=1
+  export PAPER_DESK_BIND=127.0.0.1
+  export PAPER_DESK_PORT="$port"
+  export PAPER_DESK_HOME="$DEST"
+  export PAPER_DESK_SRC="$SRC_DIR"
+  export PAPER_DESK_STATE_DIR="$DEST/app-state"
+
+  echo "Starting the paper desk at $url"
+  echo "This is localhost only (127.0.0.1). Other devices cannot reach it."
+  echo "Ctrl+C stops the server. Closing Termux also stops it."
+  echo "Optional, to keep the phone awake: termux-wake-lock"
+  echo
+
+  local log="${TMPDIR:-/tmp}/paper-desk-server.log"
+  "$DEST/.venv/bin/python" "$SRC_DIR/termux/run_local_server.py" >"$log" 2>&1 &
+  local pid=$!
+  trap 'kill -INT "$pid" 2>/dev/null; sleep 0.4; kill -TERM "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; echo "Server stopped."; exit 0' INT TERM
+  local i=0 ready=0
+  while [ "$i" -lt 40 ]; do
+    i=$((i + 1))
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo "The server exited early:" >&2
+      cat "$log" >&2
+      exit 1
+    fi
+    if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(0.3); raise SystemExit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1])))==0 else 1)' "$port"
+    then
+      ready=1
+      break
+    fi
+    sleep 0.25
+  done
+  if [ "$ready" -ne 1 ]; then
+    kill "$pid" 2>/dev/null || true
+    echo "The server did not start in time:" >&2
+    cat "$log" >&2
+    exit 1
+  fi
+  cat "$log" 2>/dev/null || true
+  echo "Open $url"
+  if command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "$url" || true
+  fi
+  wait "$pid"
+  echo "Server stopped."
+}
+
 cmd="${1:-}"
 shift || true
 case "$cmd" in
@@ -205,6 +280,7 @@ case "$cmd" in
   preview) cmd_preview ;;
   update) cmd_update ;;
   keys) cmd_keys ;;
+  server) cmd_server ;;
   run) cmd_run "$@" ;;
   ""|-h|--help|help) usage ;;
   live|live-on|live-off)

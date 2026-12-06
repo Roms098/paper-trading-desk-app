@@ -10,18 +10,19 @@ This folder is ignored by the Render web app (`pip install -r requirements.txt` 
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Roms098/paper-trading-desk-app/main/termux/install.sh)"
 ```
 
-The script installs Python and git if needed, copies the desk into `~/paper-desk`, and prompts (hidden input) for your paper Key ID and Secret. The Key ID must start with `PK`. Live keys (`AK`) are refused. Keys are stored only in `~/paper-desk/.env` with mode 600.
-
-Use `bash -c "$(curl ...)"` rather than `curl | bash`, so the key prompt can read from the keyboard.
+The script installs Python and git if needed and copies the desk into `~/paper-desk`. Keys are optional: you can skip the prompt with an empty Key ID. If you do enter them, the Key ID must start with `PK`. Live keys (`AK`) are refused. Keys are stored only in `~/paper-desk/.env` with mode 600.
 
 ## Commands
 
 ```bash
-desk status     # GET-only account and bankroll check
+desk status     # GET-only account and bankroll check (works without keys)
 desk preview    # dry-run of the auto job; restores local files; places nothing
-desk update     # pull the latest code, keep .env, refresh the ledger mirror
-desk keys       # re-enter paper keys
+desk update     # pull the latest desk and app code, keep .env, refresh the ledger
+desk keys       # optional paper keys (empty Key ID skips)
+desk server     # open the Paper Desk web app at http://127.0.0.1:8787
 ```
+
+`desk server` installs Flask on first run, serves the app on localhost only, and opens Chrome with `termux-open-url` when that command exists. There is no password to type. Ctrl+C stops it. Closing Termux also stops the server. To keep the phone awake while it runs, you can optionally run `termux-wake-lock` first.
 
 ```bash
 desk run --i-understand-box-also-trades

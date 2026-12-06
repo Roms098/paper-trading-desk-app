@@ -84,5 +84,5 @@ To install a paper-only copy of the desk in Termux on your phone (its own folder
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Roms098/paper-trading-desk-app/main/termux/install.sh)"
 ```
 
-Then use `desk status`, `desk preview`, `desk update`, and `desk keys`. This does not change the Render web app. Live mode is not available on the phone. Details are in [`termux/README.md`](termux/README.md).
+Then use `desk status`, `desk update`, and `desk server` to open the same Paper Desk app at `http://127.0.0.1:8787` (localhost only, no password to type). This does not change the Render web app. Live mode is not available on the phone. Details are in [`termux/README.md`](termux/README.md).
 
