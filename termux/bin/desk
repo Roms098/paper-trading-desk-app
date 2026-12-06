@@ -52,6 +52,10 @@ cmd_keys() {
   printf "Paper Key ID (input hidden): "
   read -r -s key
   echo
+  if [ -z "$key" ]; then
+    echo "No key entered: skipped. 'desk status' still works without keys."
+    return 0
+  fi
   printf "Secret Key (input hidden): "
   read -r -s secret
   echo
@@ -60,7 +64,11 @@ cmd_keys() {
 
 cmd_status() {
   need_desk
-  [ -f "$DEST/.env" ] || die "No keys yet. Run: desk keys"
+  if [ ! -f "$DEST/.env" ]; then
+    echo "No keys on this phone: showing the desk ledger from the last night run (no live prices)."
+    echo "Run 'desk update' to refresh it. Keys are optional: 'desk keys'."
+    echo
+  fi
   cd "$DEST"
   python3 desk_status.py
 }
