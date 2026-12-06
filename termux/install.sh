@@ -36,6 +36,14 @@ pyver="$(python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info
 python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' \
   || { echo "Python 3.10+ is required (found $pyver)." >&2; exit 1; }
 
+# Termux has no system time zone database; the desk needs Asia/Manila and America/New_York.
+if ! python3 -c 'from zoneinfo import ZoneInfo; ZoneInfo("Asia/Manila"); ZoneInfo("America/New_York")' 2>/dev/null; then
+  echo "Installing time zone data (tzdata)..."
+  python3 -m pip install --disable-pip-version-check -q tzdata 2>/dev/null \
+    || python3 -m pip install --disable-pip-version-check -q --break-system-packages tzdata \
+    || echo "Warning: could not install tzdata. Try: pip install tzdata" >&2
+fi
+
 mkdir -p "$SRC_DIR" "$DEST" "$PREFIX/bin"
 
 if [ -d "$SRC_DIR/.git" ]; then

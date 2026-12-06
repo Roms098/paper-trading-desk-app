@@ -211,7 +211,7 @@ ensure_venv() {
     echo "Setting up a local Python environment (first run)..."
     python3 -m venv "$venv" || die "Could not create $venv. In Termux try: pkg install -y python"
   fi
-  if ! "$venv/bin/python" -c "import flask, requests" 2>/dev/null; then
+  if ! "$venv/bin/python" -c "import flask, requests, tzdata" 2>/dev/null; then
     echo "Installing Flask and Requests (pure Python wheels, no gunicorn)..."
     "$venv/bin/python" -m pip install --disable-pip-version-check -q -r "$req" \
       || die "pip install failed. Check the network and try again."
