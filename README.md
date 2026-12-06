@@ -75,3 +75,14 @@ PORT=10000 gunicorn -c gunicorn.conf.py app:app
 ```
 
 Then open `/` and sign in. Do not print the password into logs or tickets.
+
+## Termux (phone copy)
+
+To install a paper-only copy of the desk in Termux on your phone (its own folder, `~/paper-desk`, so it will not collide with other desks):
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Roms098/paper-trading-desk-app/main/termux/install.sh)"
+```
+
+Then use `desk status`, `desk preview`, `desk update`, and `desk keys`. This does not change the Render web app. Live mode is not available on the phone. Details are in [`termux/README.md`](termux/README.md).
+

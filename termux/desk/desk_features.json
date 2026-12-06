@@ -1,0 +1,22 @@
+{
+  "_readme": "Freqtrade-style add-ons. ALL OFF. A flag turns on only when \"enabled\" is the literal true. Rules in rules.md are never changed by this file. Evidence: /workspace/backtests/freqtrade-style-2026-12-06/report.md",
+  "protections": {
+    "stoploss_guard": {
+      "enabled": false,
+      "lookback_sessions": 20,
+      "stop_limit": 2,
+      "cooldown_sessions": 5
+    },
+    "max_drawdown": {
+      "enabled": false,
+      "max_drawdown_pct": 10.0,
+      "lookback_sessions": null,
+      "pause_sessions": 10
+    }
+  },
+  "trailing_stop": {
+    "enabled": true,
+    "activate_atr": 2.0,
+    "trail_atr": 2.0
+  }
+}

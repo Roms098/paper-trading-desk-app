@@ -1,0 +1,8 @@
+.env
+.env.live
+logs/
+prices.csv
+__pycache__/
+.venv/
+live_*.json
+live_*.lock

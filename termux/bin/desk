@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# paper-desk-termux-launcher
+# Paper-only phone copy of Romz's Alpaca desk. No live mode.
+set -euo pipefail
+
+DEST="${PAPER_DESK_HOME:-$HOME/paper-desk}"
+SRC_DIR="${PAPER_DESK_SRC:-$HOME/.paper-desk-src}"
+PREFIX="${PREFIX:-$HOME/.local}"
+
+usage() {
+  cat << 'TXT'
+Paper desk (Termux) — Alpaca PAPER only. Live mode is not available here.
+
+  desk status     GET-only bankroll and paper account check. Places nothing.
+  desk preview    Plan tonight's paper job without placing orders or keeping
+                  local file changes. The box still runs the real night job.
+  desk update     Pull the latest code. Keeps your .env. Refreshes the ledger
+                  mirror from the app repo when available.
+  desk keys       Re-enter the paper Key ID (starts with PK) and Secret.
+
+  desk run --i-understand-box-also-trades
+                  Places paper orders on the SAME account the box already
+                  trades at 9:30 PM Manila on weekdays. Running both can
+                  double-order. Prefer 'desk preview' unless you are sure
+                  the box is not also running.
+
+This copy lives only in ~/paper-desk and will not touch your other desks.
+TXT
+}
+
+die() {
+  echo "$1" >&2
+  exit 1
+}
+
+need_desk() {
+  [ -f "$DEST/desk_status.py" ] || die "No paper desk at $DEST. Run the install script first."
+}
+
+write_env() {
+  local key="$1" secret="$2"
+  printf '%s\n%s\n' "$key" "$secret" | python3 "$DEST/save_paper_keys.py" "$DEST"
+}
+
+cmd_keys() {
+  need_desk
+  if [ ! -t 0 ]; then
+    exec </dev/tty 2>/dev/null || true
+  fi
+  echo "Paste the PAPER keys from the Alpaca paper dashboard."
+  echo "The Key ID must start with PK. Live keys (AK) are refused."
+  printf "Paper Key ID (input hidden): "
+  read -r -s key
+  echo
+  printf "Secret Key (input hidden): "
+  read -r -s secret
+  echo
+  write_env "$key" "$secret"
+}
+
+cmd_status() {
+  need_desk
+  [ -f "$DEST/.env" ] || die "No keys yet. Run: desk keys"
+  cd "$DEST"
+  python3 desk_status.py
+}
+
+snapshot_tree() {
+  python3 - "$DEST" "$1" << 'PY'
+import shutil, sys
+from pathlib import Path
+src, dest = Path(sys.argv[1]), Path(sys.argv[2])
+if dest.exists():
+    shutil.rmtree(dest)
+# Copy everything except caches and the secret file (keys must not land in /tmp).
+def ignore(directory, names):
+    skipped = []
+    for name in names:
+        if name in {".env", "__pycache__", ".venv", ".git"} or name.endswith(".pyc"):
+            skipped.append(name)
+    return skipped
+shutil.copytree(src, dest, ignore=ignore)
+print(dest)
+PY
+}
+
+restore_tree() {
+  python3 - "$DEST" "$1" << 'PY'
+import shutil, sys
+from pathlib import Path
+dest, snap = Path(sys.argv[1]), Path(sys.argv[2])
+if not snap.exists():
+    raise SystemExit(f"preview snapshot missing: {snap}")
+# Remove files/dirs created during the dry-run, then copy the snapshot back.
+# Never touch .env.
+keep = {".env"}
+snap_names = {p.name for p in snap.iterdir()}
+for item in list(dest.iterdir()):
+    if item.name in keep or item.name in {".env.live"}:
+        continue
+    if item.name not in snap_names:
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+        continue
+    if item.is_dir():
+        shutil.rmtree(item)
+    else:
+        item.unlink()
+for item in snap.iterdir():
+    target = dest / item.name
+    if item.is_dir():
+        shutil.copytree(item, target)
+    else:
+        shutil.copy2(item, target)
+PY
+}
+
+cmd_preview() {
+  need_desk
+  [ -f "$DEST/.env" ] || die "No keys yet. Run: desk keys"
+  local snap
+  snap="$(mktemp -d "${TMPDIR:-/tmp}/paper-desk-preview.XXXXXX")"
+  snapshot_tree "$snap" >/dev/null
+  # Restore even if the dry-run exits non-zero.
+  set +e
+  (
+    cd "$DEST"
+    python3 run_job.py auto --dry-run
+  )
+  local rc=$?
+  restore_tree "$snap"
+  local restore_rc=$?
+  rm -rf "$snap"
+  set -e
+  [ "$restore_rc" -eq 0 ] || die "Preview ran, but restoring local files failed."
+  echo
+  echo "Preview finished. Local desk files were restored; no paper orders were placed."
+  echo "The box still runs the real night job at 9:30 PM Manila on weekdays."
+  exit "$rc"
+}
+
+cmd_update() {
+  local self
+  self="$(command -v "$0" 2>/dev/null || true)"
+  # Re-run the install script from the cloned repo, keeping .env.
+  if [ ! -f "$SRC_DIR/termux/install.sh" ]; then
+    die "Cannot update: source checkout missing at $SRC_DIR. Re-run the install command."
+  fi
+  PAPER_DESK_SKIP_KEYS=1 \
+    PAPER_DESK_HOME="$DEST" \
+    PAPER_DESK_SRC="$SRC_DIR" \
+    PREFIX="$PREFIX" \
+    bash "$SRC_DIR/termux/install.sh"
+}
+
+cmd_run() {
+  need_desk
+  [ -f "$DEST/.env" ] || die "No keys yet. Run: desk keys"
+  local flagged=0
+  for arg in "$@"; do
+    if [ "$arg" = "--i-understand-box-also-trades" ]; then
+      flagged=1
+    elif [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
+      usage
+      exit 0
+    else
+      die "Unknown argument: $arg
+
+Usage: desk run --i-understand-box-also-trades"
+    fi
+  done
+  [ "$flagged" -eq 1 ] || die "Refusing to place paper orders.
+
+This phone copy shares the same Alpaca PAPER account as the box desk.
+The box already runs the night job at 9:30 PM Manila on weekdays.
+Running both can double-order (two \$50 buys of the same setup).
+
+If you still want this phone to place paper orders, run:
+  desk run --i-understand-box-also-trades
+
+Otherwise use: desk preview"
+  cat << 'TXT'
+WARNING: This will place PAPER orders on the same Alpaca paper account
+the box already trades. The box night run is 9:30 PM Manila, weekdays.
+Running both can double-order. Live (real-money) mode is not available here.
+TXT
+  cd "$DEST"
+  python3 run_job.py auto
+}
+
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  status) cmd_status ;;
+  preview) cmd_preview ;;
+  update) cmd_update ;;
+  keys) cmd_keys ;;
+  run) cmd_run "$@" ;;
+  ""|-h|--help|help) usage ;;
+  live|live-on|live-off)
+    die "Live mode is not available on the phone. This copy is paper only."
+    ;;
+  *)
+    die "Unknown command: $cmd
+Try: desk help"
+    ;;
+esac
