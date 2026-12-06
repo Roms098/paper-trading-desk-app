@@ -86,7 +86,12 @@ if saved is not None:
     env_path.chmod(0o600)
 PY
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
+if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
+  SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+else
+  SCRIPT_DIR="$SRC_DIR/termux"
+fi
 LAUNCHER_SRC=""
 for candidate in \
   "$SCRIPT_DIR/bin/desk" \
