@@ -1,3 +1,41 @@
+## Auto job — 2026-12-09 21:27 Asia/Manila (UTC+8)
+Endpoint: https://paper-api.alpaca.markets (paper only).
+Mode: auto. Live paper execution. Every trade is reported below.
+Never a live account.
+Prices: prices.csv refreshed
+DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.78 -> stop 120.32, target 137.01.
+HD: stop/target recomputed from fill 358.84 and ATR(14) 8.32 -> stop 342.20, target 392.12.
+Alpaca clock: is_open=False next_open=2026-12-09T09:30:00-05:00 next_close=2026-12-09T16:00:00-05:00.
+Reconcile: open desk trades match the paper positions.
+Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
+Exits: none. No filled desk position is at its stop, target, or 30-day limit.
+Entries: none. Free slots 0, available cash $0.00, size $50.00.
+
+TRADE REPORT
+  Bought: none this run.
+  Sold: none this run.
+
+Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.39, total $101.39, P&L $1.39 (1.39%).
+New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
+
+DESK BANKROLL (virtual, used for sizing)
+  Starting:          $100.00
+  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
+  Positions value:   $101.39
+  Total:             $101.39
+  P&L:               $1.39  (1.39%)
+  Size:              $50.00 per trade
+  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
+  Open desk trades:  2 (2 filled, 0 pending)
+  Free slots:        0
+  New $50.00 trade:     no (available cash $0.00 < $50.00)
+  Filled positions:
+    DIS   qty=0.397124  cost=$50.00  last=$133.07  value=$52.85  unrealized=$2.85
+    HD    qty=0.13931  cost=$50.00  last=$348.43  value=$48.54  unrealized=-$1.46
+
+ALPACA PAPER ACCOUNT (not used for sizing)
+  Endpoint:     https://paper-api.alpaca.markets
+  (account balances omitted from the app ledger)
 ## Auto job — 2026-12-08 21:34 Asia/Manila (UTC+8)
 Endpoint: https://paper-api.alpaca.markets (paper only).
 Mode: auto. Live paper execution. Every trade is reported below.
@@ -127,42 +165,3 @@ TRADE REPORT
 
 Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.80, total $101.80, P&L $1.80 (1.80%).
 New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
-  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
-  Positions value:   $101.80
-  Total:             $101.80
-  P&L:               $1.80  (1.80%)
-  Size:              $50.00 per trade
-  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
-  Open desk trades:  2 (2 filled, 0 pending)
-  Free slots:        0
-  New $50.00 trade:     no (available cash $0.00 < $50.00)
-  Filled positions:
-    DIS   qty=0.397124  cost=$50.00  last=$131.35  value=$52.16  unrealized=$2.16
-    HD    qty=0.13931  cost=$50.00  last=$356.33  value=$49.64  unrealized=-$0.36
-
-ALPACA PAPER ACCOUNT (not used for sizing)
-  Endpoint:     https://paper-api.alpaca.markets
-  (account balances omitted from the app ledger)
-## Auto job — 2026-12-02 21:29 Asia/Manila (UTC+8)
-Endpoint: https://paper-api.alpaca.markets (paper only).
-Mode: auto. Live paper execution. Every trade is reported below.
-Never a live account.
-Prices: prices.csv refreshed
-DIS: stop/target recomputed from fill 125.88 and ATR(14) 3.09 -> stop 119.70, target 138.24.
-HD: stop/target recomputed from fill 358.84 and ATR(14) 9.21 -> stop 340.43, target 395.67.
-Alpaca clock: is_open=False next_open=2026-12-02T09:30:00-05:00 next_close=2026-12-02T16:00:00-05:00.
-Exits: none. No filled desk position is at its stop, target, or 30-day limit.
-Entries: none. Free slots 0, available cash $0.00, size $50.00.
-
-TRADE REPORT
-  Bought: none this run.
-  Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.51, total $101.51, P&L $1.51 (1.51%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
