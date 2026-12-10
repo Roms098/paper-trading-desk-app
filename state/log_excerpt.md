@@ -1,3 +1,41 @@
+## Auto job — 2026-12-10 21:32 Asia/Manila (UTC+8)
+Endpoint: https://paper-api.alpaca.markets (paper only).
+Mode: auto. Live paper execution. Every trade is reported below.
+Never a live account.
+Prices: prices.csv refreshed
+DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.73 -> stop 120.43, target 136.78.
+HD: stop/target recomputed from fill 358.84 and ATR(14) 8.17 -> stop 342.51, target 391.50.
+Alpaca clock: is_open=False next_open=2026-12-10T09:30:00-05:00 next_close=2026-12-10T16:00:00-05:00.
+Reconcile: open desk trades match the paper positions.
+Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
+Exits: none. No filled desk position is at its stop, target, or 30-day limit.
+Entries: none. Free slots 0, available cash $0.00, size $50.00.
+
+TRADE REPORT
+  Bought: none this run.
+  Sold: none this run.
+
+Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.73, total $101.73, P&L $1.73 (1.73%).
+New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
+
+DESK BANKROLL (virtual, used for sizing)
+  Starting:          $100.00
+  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
+  Positions value:   $101.73
+  Total:             $101.73
+  P&L:               $1.73  (1.73%)
+  Size:              $50.00 per trade
+  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
+  Open desk trades:  2 (2 filled, 0 pending)
+  Free slots:        0
+  New $50.00 trade:     no (available cash $0.00 < $50.00)
+  Filled positions:
+    DIS   qty=0.397124  cost=$50.00  last=$133.17  value=$52.89  unrealized=$2.89
+    HD    qty=0.13931  cost=$50.00  last=$350.62  value=$48.84  unrealized=-$1.16
+
+ALPACA PAPER ACCOUNT (not used for sizing)
+  Endpoint:     https://paper-api.alpaca.markets
+  (account balances omitted from the app ledger)
 ## Auto job — 2026-12-09 21:27 Asia/Manila (UTC+8)
 Endpoint: https://paper-api.alpaca.markets (paper only).
 Mode: auto. Live paper execution. Every trade is reported below.
@@ -128,40 +166,3 @@ TRADE REPORT
   Sold: none this run.
 
 Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.05, total $101.05, P&L $1.05 (1.05%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
-  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
-  Positions value:   $101.05
-  Total:             $101.05
-  P&L:               $1.05  (1.05%)
-  Size:              $50.00 per trade
-  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
-  Open desk trades:  2 (2 filled, 0 pending)
-  Free slots:        0
-  New $50.00 trade:     no (available cash $0.00 < $50.00)
-  Filled positions:
-    DIS   qty=0.397124  cost=$50.00  last=$129.95  value=$51.61  unrealized=$1.61
-    HD    qty=0.13931  cost=$50.00  last=$354.87  value=$49.44  unrealized=-$0.56
-
-ALPACA PAPER ACCOUNT (not used for sizing)
-  Endpoint:     https://paper-api.alpaca.markets
-  (account balances omitted from the app ledger)
-## Auto job — 2026-12-03 21:31 Asia/Manila (UTC+8)
-Endpoint: https://paper-api.alpaca.markets (paper only).
-Mode: auto. Live paper execution. Every trade is reported below.
-Never a live account.
-Prices: prices.csv refreshed
-DIS: stop/target recomputed from fill 125.88 and ATR(14) 3.03 -> stop 119.82, target 138.00.
-HD: stop/target recomputed from fill 358.84 and ATR(14) 9.00 -> stop 340.84, target 394.84.
-Alpaca clock: is_open=False next_open=2026-12-03T09:30:00-05:00 next_close=2026-12-03T16:00:00-05:00.
-Exits: none. No filled desk position is at its stop, target, or 30-day limit.
-Entries: none. Free slots 0, available cash $0.00, size $50.00.
-
-TRADE REPORT
-  Bought: none this run.
-  Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.80, total $101.80, P&L $1.80 (1.80%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
