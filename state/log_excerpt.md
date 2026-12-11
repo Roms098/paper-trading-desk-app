@@ -1,3 +1,41 @@
+## Auto job — 2026-12-11 21:30 Asia/Manila (UTC+8)
+Endpoint: https://paper-api.alpaca.markets (paper only).
+Mode: auto. Live paper execution. Every trade is reported below.
+Never a live account.
+Prices: prices.csv refreshed
+DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.64 -> stop 120.61, target 136.42.
+HD: stop/target recomputed from fill 358.84 and ATR(14) 8.20 -> stop 342.44, target 391.63.
+Alpaca clock: is_open=False next_open=2026-12-11T09:30:00-05:00 next_close=2026-12-11T16:00:00-05:00.
+Reconcile: open desk trades match the paper positions.
+Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
+Exits: none. No filled desk position is at its stop, target, or 30-day limit.
+Entries: none. Free slots 0, available cash $0.00, size $50.00.
+
+TRADE REPORT
+  Bought: none this run.
+  Sold: none this run.
+
+Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $100.66, total $100.66, P&L $0.66 (0.66%).
+New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
+
+DESK BANKROLL (virtual, used for sizing)
+  Starting:          $100.00
+  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
+  Positions value:   $100.66
+  Total:             $100.66
+  P&L:               $0.66  (0.66%)
+  Size:              $50.00 per trade
+  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
+  Open desk trades:  2 (2 filled, 0 pending)
+  Free slots:        0
+  New $50.00 trade:     no (available cash $0.00 < $50.00)
+  Filled positions:
+    DIS   qty=0.397124  cost=$50.00  last=$132.41  value=$52.58  unrealized=$2.58
+    HD    qty=0.13931  cost=$50.00  last=$345.15  value=$48.08  unrealized=-$1.92
+
+ALPACA PAPER ACCOUNT (not used for sizing)
+  Endpoint:     https://paper-api.alpaca.markets
+  (account balances omitted from the app ledger)
 ## Auto job — 2026-12-10 21:32 Asia/Manila (UTC+8)
 Endpoint: https://paper-api.alpaca.markets (paper only).
 Mode: auto. Live paper execution. Every trade is reported below.
@@ -128,41 +166,3 @@ Entries: none. Free slots 0, available cash $0.00, size $50.00.
 TRADE REPORT
   Bought: none this run.
   Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.34, total $101.34, P&L $1.34 (1.34%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
-  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
-  Positions value:   $101.34
-  Total:             $101.34
-  P&L:               $1.34  (1.34%)
-  Size:              $50.00 per trade
-  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
-  Open desk trades:  2 (2 filled, 0 pending)
-  Free slots:        0
-  New $50.00 trade:     no (available cash $0.00 < $50.00)
-  Filled positions:
-    DIS   qty=0.397124  cost=$50.00  last=$130.03  value=$51.64  unrealized=$1.64
-    HD    qty=0.13931  cost=$50.00  last=$356.79  value=$49.70  unrealized=-$0.30
-
-ALPACA PAPER ACCOUNT (not used for sizing)
-  Endpoint:     https://paper-api.alpaca.markets
-  (account balances omitted from the app ledger)
-## Auto job — 2026-12-04 21:32 Asia/Manila (UTC+8)
-Endpoint: https://paper-api.alpaca.markets (paper only).
-Mode: auto. Live paper execution. Every trade is reported below.
-Never a live account.
-Prices: prices.csv refreshed
-DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.96 -> stop 119.97, target 137.70.
-HD: stop/target recomputed from fill 358.84 and ATR(14) 8.77 -> stop 341.29, target 393.93.
-Alpaca clock: is_open=False next_open=2026-12-04T09:30:00-05:00 next_close=2026-12-04T16:00:00-05:00.
-Exits: none. No filled desk position is at its stop, target, or 30-day limit.
-Entries: none. Free slots 0, available cash $0.00, size $50.00.
-
-TRADE REPORT
-  Bought: none this run.
-  Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.05, total $101.05, P&L $1.05 (1.05%).
