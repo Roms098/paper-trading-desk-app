@@ -1,3 +1,42 @@
+## Auto job — 2026-12-15 21:26 Asia/Manila (UTC+8)
+Endpoint: https://paper-api.alpaca.markets (paper only).
+Mode: auto. Live paper execution. Every trade is reported below.
+Never a live account.
+Prices: prices.csv refreshed
+DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.52 -> stop 120.84, target 135.96.
+HD: stop/target recomputed from fill 358.84 and ATR(14) 8.13 -> stop 342.59, target 391.35.
+Alpaca clock: is_open=False next_open=2026-12-15T09:30:00-05:00 next_close=2026-12-15T16:00:00-05:00.
+Reconcile: open desk trades match the paper positions.
+Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
+Exit HD: qty=0.139309998 reason=stop hit (last 339.63 <= stop 342.59) -> placed dbf89942-01ee-492e-b0c9-4fe8c40b890e .
+Entries: none. Free slots 0, available cash $0.00, size $50.00.
+
+TRADE REPORT
+  Bought: none this run.
+  Sold:
+    HD qty=0.139309998 status=placed id=dbf89942-01ee-492e-b0c9-4fe8c40b890e stop hit (last 339.63 <= stop 342.59)
+
+Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $99.81, total $99.81, P&L -$0.19 (-0.19%).
+New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
+
+DESK BANKROLL (virtual, used for sizing)
+  Starting:          $100.00
+  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
+  Positions value:   $99.81
+  Total:             $99.81
+  P&L:               -$0.19  (-0.19%)
+  Size:              $50.00 per trade
+  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
+  Open desk trades:  2 (2 filled, 0 pending)
+  Free slots:        0
+  New $50.00 trade:     no (available cash $0.00 < $50.00)
+  Filled positions:
+    DIS   qty=0.397124  cost=$50.00  last=$132.21  value=$52.50  unrealized=$2.50
+    HD    qty=0.13931  cost=$50.00  last=$339.63  value=$47.31  unrealized=-$2.69
+
+ALPACA PAPER ACCOUNT (not used for sizing)
+  Endpoint:     https://paper-api.alpaca.markets
+  (account balances omitted from the app ledger)
 ## Auto job — 2026-12-14 21:29 Asia/Manila (UTC+8)
 Endpoint: https://paper-api.alpaca.markets (paper only).
 Mode: auto. Live paper execution. Every trade is reported below.
@@ -127,42 +166,3 @@ Entries: none. Free slots 0, available cash $0.00, size $50.00.
 
 TRADE REPORT
   Bought: none this run.
-  Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.39, total $101.39, P&L $1.39 (1.39%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
-  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
-  Positions value:   $101.39
-  Total:             $101.39
-  P&L:               $1.39  (1.39%)
-  Size:              $50.00 per trade
-  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
-  Open desk trades:  2 (2 filled, 0 pending)
-  Free slots:        0
-  New $50.00 trade:     no (available cash $0.00 < $50.00)
-  Filled positions:
-    DIS   qty=0.397124  cost=$50.00  last=$133.07  value=$52.85  unrealized=$2.85
-    HD    qty=0.13931  cost=$50.00  last=$348.43  value=$48.54  unrealized=-$1.46
-
-ALPACA PAPER ACCOUNT (not used for sizing)
-  Endpoint:     https://paper-api.alpaca.markets
-  (account balances omitted from the app ledger)
-## Auto job — 2026-12-08 21:34 Asia/Manila (UTC+8)
-Endpoint: https://paper-api.alpaca.markets (paper only).
-Mode: auto. Live paper execution. Every trade is reported below.
-Never a live account.
-Prices: prices.csv refreshed
-DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.90 -> stop 120.08, target 137.48.
-HD: stop/target recomputed from fill 358.84 and ATR(14) 8.62 -> stop 341.59, target 393.33.
-Alpaca clock: is_open=False next_open=2026-12-08T09:30:00-05:00 next_close=2026-12-08T16:00:00-05:00.
-Reconcile: open desk trades match the paper positions.
-Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
-Exits: none. No filled desk position is at its stop, target, or 30-day limit.
-Entries: none. Free slots 0, available cash $0.00, size $50.00.
-
-TRADE REPORT
-  Bought: none this run.
-  Sold: none this run.
