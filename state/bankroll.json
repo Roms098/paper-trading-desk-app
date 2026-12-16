@@ -41,6 +41,23 @@
         "HD"
       ],
       "note": "Queued desk buys total $100, equal to the $100 bankroll. Cash $0, reserved $100."
+    },
+    {
+      "ts": "2026-12-16 21:26:32 Asia/Manila (UTC+8)",
+      "type": "realized",
+      "symbol": "HD",
+      "order_id": "9ad7b1f2-8902-47b9-a3aa-c783567603a1",
+      "exit_order_id": "dbf89942-01ee-492e-b0c9-4fe8c40b890e",
+      "amount": -2.64,
+      "notional": 50.0,
+      "qty": 0.139309998,
+      "fill_price": "358.84",
+      "exit_price": 339.93,
+      "entry_date": "2026-11-27",
+      "exit_date": "2026-12-15",
+      "reason": "stop hit (last 339.63 <= stop 342.59)",
+      "estimated": false,
+      "note": "Closed HD at 339.93, realized -$2.64."
     }
   ]
 }

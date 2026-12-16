@@ -1,3 +1,41 @@
+## Auto job — 2026-12-16 21:26 Asia/Manila (UTC+8)
+Endpoint: https://paper-api.alpaca.markets (paper only).
+Mode: auto. Live paper execution. Every trade is reported below.
+Never a live account.
+Prices: prices.csv refreshed
+DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.66 -> stop 120.56, target 136.53.
+HD: stop/target recomputed from fill 358.84 and ATR(14) 8.26 -> stop 342.33, target 391.87.
+Alpaca clock: is_open=False next_open=2026-12-16T09:30:00-05:00 next_close=2026-12-16T16:00:00-05:00.
+Reconcile:
+  HD: closed at 339.93, realized $-2.64 (stop hit (last 339.63 <= stop 342.59)).
+Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
+Exits: none. No filled desk position is at its stop, target, or 30-day limit.
+Entries: none. Free slots 0, available cash $47.36, size $50.00.
+
+TRADE REPORT
+  Bought: none this run.
+  Sold: none this run.
+
+Desk bankroll (virtual, used for sizing): starting $100.00, cash $47.36, positions value $51.12, total $98.48, P&L -$1.52 (-1.52%).
+New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
+
+DESK BANKROLL (virtual, used for sizing)
+  Starting:          $100.00
+  Cash:              $47.36  ( $47.36 on hand minus $0.00 reserved for queued buys )
+  Positions value:   $51.12
+  Total:             $98.48
+  P&L:               -$1.52  (-1.52%)
+  Size:              $50.00 per trade
+  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
+  Open desk trades:  1 (1 filled, 0 pending)
+  Free slots:        0
+  New $50.00 trade:     no (available cash $47.36 < $50.00)
+  Filled positions:
+    DIS   qty=0.397124  cost=$50.00  last=$128.72  value=$51.12  unrealized=$1.12
+
+ALPACA PAPER ACCOUNT (not used for sizing)
+  Endpoint:     https://paper-api.alpaca.markets
+  (account balances omitted from the app ledger)
 ## Auto job — 2026-12-15 21:26 Asia/Manila (UTC+8)
 Endpoint: https://paper-api.alpaca.markets (paper only).
 Mode: auto. Live paper execution. Every trade is reported below.
@@ -129,40 +167,3 @@ Entries: none. Free slots 0, available cash $0.00, size $50.00.
 TRADE REPORT
   Bought: none this run.
   Sold: none this run.
-
-Desk bankroll (virtual, used for sizing): starting $100.00, cash $0.00, positions value $101.73, total $101.73, P&L $1.73 (1.73%).
-New trade sizing: $50.00 only if desk cash >= that size; free slots 0 (effective max 2).
-
-DESK BANKROLL (virtual, used for sizing)
-  Starting:          $100.00
-  Cash:              $0.00  ( $0.00 on hand minus $0.00 reserved for queued buys )
-  Positions value:   $101.73
-  Total:             $101.73
-  P&L:               $1.73  (1.73%)
-  Size:              $50.00 per trade
-  Max positions:     5 (rule) / 2 (bankroll capacity) / effective 2
-  Open desk trades:  2 (2 filled, 0 pending)
-  Free slots:        0
-  New $50.00 trade:     no (available cash $0.00 < $50.00)
-  Filled positions:
-    DIS   qty=0.397124  cost=$50.00  last=$133.17  value=$52.89  unrealized=$2.89
-    HD    qty=0.13931  cost=$50.00  last=$350.62  value=$48.84  unrealized=-$1.16
-
-ALPACA PAPER ACCOUNT (not used for sizing)
-  Endpoint:     https://paper-api.alpaca.markets
-  (account balances omitted from the app ledger)
-## Auto job — 2026-12-09 21:27 Asia/Manila (UTC+8)
-Endpoint: https://paper-api.alpaca.markets (paper only).
-Mode: auto. Live paper execution. Every trade is reported below.
-Never a live account.
-Prices: prices.csv refreshed
-DIS: stop/target recomputed from fill 125.88 and ATR(14) 2.78 -> stop 120.32, target 137.01.
-HD: stop/target recomputed from fill 358.84 and ATR(14) 8.32 -> stop 342.20, target 392.12.
-Alpaca clock: is_open=False next_open=2026-12-09T09:30:00-05:00 next_close=2026-12-09T16:00:00-05:00.
-Reconcile: open desk trades match the paper positions.
-Add-ons on: trailing_stop(on at +2.0 ATR, trail 2.0 ATR).
-Exits: none. No filled desk position is at its stop, target, or 30-day limit.
-Entries: none. Free slots 0, available cash $0.00, size $50.00.
-
-TRADE REPORT
-  Bought: none this run.
